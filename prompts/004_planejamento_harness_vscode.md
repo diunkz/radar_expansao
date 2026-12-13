@@ -5,7 +5,7 @@
 | **Data** | 13/12/2026 |
 | **Etapa do desafio** | 1 – Planejamento com IA (preparação das Etapas 3–8) |
 | **Ferramenta** | Claude (Projeto no claude.ai) |
-| **Quem conduziu** | Diego Lima |
+| **Quem conduziu** | `<preencher pelo squad>` |
 | **Commits relacionados** | `b9c5007` `aee70fa` `729cd17` |
 
 ## Prompt

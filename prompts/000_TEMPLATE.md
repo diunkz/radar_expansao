@@ -5,7 +5,7 @@
 | **Data** | dd/mm/aaaa |
 | **Etapa do desafio** | 1 Planejamento · 2 Exploração · 3 Bronze · 4 Silver · 5 Gold · 6 n8n · 7 Streamlit · 8 GitHub/README |
 | **Ferramenta** | Claude Code / Claude (Projeto) / outra |
-| **Quem conduziu** | <nome> |
+| **Quem conduziu** | Diego Lima dos Santos |
 | **Commits relacionados** | `<hash curto>` `<hash curto>` |
 
 ## Prompt
