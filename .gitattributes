@@ -1,0 +1,8 @@
+# Fim de linha: LF no repositório; cada sistema usa o seu ao baixar, menos onde o LF é obrigatório.
+* text=auto
+
+# Shell só roda com LF (o Git Bash quebra com CRLF).
+*.sh text eol=lf
+
+# O migrar.py compara o sha256 das migrations: o arquivo precisa ser igual no Windows e no Linux.
+*.sql text eol=lf

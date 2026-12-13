@@ -1,0 +1,21 @@
+[project]
+name = "radar-expansao"
+version = "1.2.0"
+description = "Radar de Expansão (Vitalis Farma): lakehouse IBGE + BCB no Supabase, n8n e Streamlit"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+# E/F: erros básicos · I: ordem dos imports · B: armadilhas comuns · UP: Python moderno · S608: SQL montado com string
+select = ["E", "F", "I", "B", "UP", "S608"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

@@ -1,0 +1,34 @@
+# Segredos
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+**/secrets.toml
+
+# Python
+__pycache__/
+.ruff_cache/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+# Claude Code (configuração local de cada pessoa)
+.claude/settings.local.json
+
+# Dados locais e dumps (a fonte da verdade é o Supabase)
+dados/
+*.csv
+*.parquet
+*.dump
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+# VS Code: só as configurações compartilhadas vão para o Git
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/

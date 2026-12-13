@@ -1,0 +1,15 @@
+{
+  "recommendations": [
+    "anthropic.claude-code",
+    "ms-python.python",
+    "ms-python.vscode-pylance",
+    "ms-toolsai.jupyter",
+    "charliermarsh.ruff",
+    "mtxr.sqltools",
+    "mtxr.sqltools-driver-pg",
+    "bierner.markdown-mermaid",
+    "tamasfe.even-better-toml",
+    "ms-vsliveshare.vsliveshare",
+    "eamodio.gitlens"
+  ]
+}

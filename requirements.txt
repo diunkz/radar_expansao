@@ -1,0 +1,16 @@
+# Ingestão
+requests>=2.31
+tenacity>=8.2
+python-dotenv>=1.0
+
+# Banco
+SQLAlchemy>=2.0
+psycopg2-binary>=2.9
+
+# Transformação / validação
+pandas>=2.1
+
+# App
+streamlit>=1.46
+plotly>=5.20
+

@@ -1,0 +1,32 @@
+# Tema do Radar Vitalis — direção completa em docs/DESIGN_APP.md
+# Requer Streamlit >= 1.46. Este arquivo vai para o Git; secrets.toml NÃO.
+
+[theme]
+base = "light"
+primaryColor = "#0F766E"
+backgroundColor = "#F6F8F7"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#0F172A"
+borderColor = "#E2E8F0"
+showWidgetBorder = true
+baseRadius = "medium"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFontWeights = [700, 700, 600, 600, 600, 600]
+metricValueFontWeight = 700
+greenColor = "#15803D"
+yellowColor = "#B45309"
+redColor = "#B91C1C"
+dataframeHeaderBackgroundColor = "#EEF4F2"
+chartCategoricalColors = ["#0F766E", "#94A3B8", "#B45309", "#15803D", "#B91C1C", "#334155"]
+
+[theme.sidebar]
+backgroundColor = "#0F172A"
+textColor = "#E2E8F0"
+secondaryBackgroundColor = "#1E293B"
+borderColor = "#334155"
+
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false

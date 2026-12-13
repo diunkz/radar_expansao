@@ -1,0 +1,4 @@
+# Ferramentas de desenvolvimento (não vão para o Streamlit Cloud)
+ruff>=0.6
+pytest>=8.0
+ipykernel>=6.29   # notebook de exploração (Etapa 2)

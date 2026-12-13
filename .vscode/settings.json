@@ -1,0 +1,19 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv",
+  "python.testing.pytestEnabled": true,
+  "python.testing.pytestArgs": ["tests"],
+  "python.envFile": "${workspaceFolder}/.env",
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": { "source.organizeImports": "explicit", "source.fixAll": "explicit" }
+  },
+  "files.exclude": { "**/__pycache__": true, ".pytest_cache": true, ".ruff_cache": true },
+  "files.associations": { "*.sql": "sql" },
+  "editor.rulers": [110],
+  "files.insertFinalNewline": true,
+  "files.trimTrailingWhitespace": true,
+  "search.exclude": { ".venv": true },
+  "sqltools.useNodeRuntime": true,
+  "python-envs.defaultEnvManager": "ms-python.python:venv"
+}
