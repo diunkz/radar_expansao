@@ -86,13 +86,16 @@ Detalhes, respostas de exemplo e todas as pegadinhas: `docs/REFERENCIA_APIS.md`.
 | `populacao_censo`, `area_km2` | `/api/v3/agregados/4714/periodos/2022/variaveis/93\|6318\|614` | `localidades=N6[all]` | 1 chamada (estático; ≈ 2 MB, ≈ 14 s — testado) |
 | `populacao_60_mais_censo` | `/api/v3/agregados/9514/periodos/2022/variaveis/93` | `localidades=N6[N3[{uf}]]` · `classificacao=2[6794]\|286[113635]\|287[100362,93095,93096,93097,93098,49108,49109,60040,60041,6653]` | 1 por UF (27) |
 | `ipca_mensal`, `ipca_12m`, `ipca_farma_mensal`, `ipca_farma_12m` | `/api/v3/agregados/7060/periodos/{AAAAMM\|...}/variaveis/63\|2265` | `localidades=N1[all]` · `classificacao=315[7169,7662]` | 1 por ano (2020→) |
-| (controle) | `/api/v3/agregados/{6579\|5938\|7060}/periodos` | — | usado no incremental, **não** vai para a bronze |
+| (controle) | `/api/v3/agregados/{6579\|5938\|7060}/periodos` | — | no backfill, os 5 agregados; no incremental, só estes 3. **Não** vai para a bronze |
 
 ### 3.2 BCB (SGS)
 | indicador_id | Endpoint | Parâmetros | Lote |
 |---|---|---|---|
-| `selic_meta` | `/dados/serie/bcdata.sgs.432/dados` | `formato=json&dataInicial=dd/MM/aaaa&dataFinal=dd/MM/aaaa` | 1 por ano-calendário, de 01/01/2020 até hoje |
+| `selic_meta` | `/dados/serie/bcdata.sgs.432/dados` | `formato=json&dataInicial=dd/MM/aaaa&dataFinal=dd/MM/aaaa` | 1 por ano-calendário, de 2020 ao ano corrente, sempre de **01/01 a 31/12** |
 | `cambio_usd_compra` | `/dados/serie/bcdata.sgs.10813/dados` | idem | idem |
+
+- **Data final fixa em 31/12**, e não "hoje": a data faz parte da URL, que é chave da bronze (§4.1). Com "hoje", reexecutar em outro dia gravaria o ano de novo mesmo sem novidade. No ano corrente, cotação nova ainda gera uma versão nova do ano (o dólar, a cada dia útil), e a silver usa a mais recente (S7). A Selic traz datas futuras; a silver descarta (S8). Vale para o backfill; o incremental tem janela própria (§7).
+- **Janela sem dados** = HTTP 404 com `Value(s) not found` (ex.: dólar nos primeiros dias de janeiro). No ano corrente é aviso em `log_execucao.mensagem`; em ano passado, ou com qualquer outro 404, é erro.
 
 ### 3.3 Como lidamos com o limite da API do IBGE (D-02)
 1. **Nunca** pedir `periodos/all` com `N6[all]` (testado: HTTP 500 genérico).
@@ -100,7 +103,8 @@ Detalhes, respostas de exemplo e todas as pegadinhas: `docs/REFERENCIA_APIS.md`.
 3. Tabela com classificação (9514): **1 UF por chamada**.
 4. Até **3 tentativas** por chamada, com esperas de 2 s e 4 s, só para o que pode passar sozinho (rede, 429, 5xx, tempo esgotado). Se o lote `N6[all]` ainda falhar com 5xx ou tempo esgotado, o cliente **cai para lotes por UF** (`N6[N3[uf]]`) daquele período e segue; UF que falhar é listada no erro, e 3 UFs seguidas com falha encerram a busca. Erro 4xx para na hora.
 5. Pausa de 0,5 s entre chamadas; `timeout=60`.
-6. **Nomes de município vindos dos agregados não são confiáveis** (a mesma tabela devolveu "Campinas (SP)" numa consulta e "Alta Floresta D'Oeste - RO" em outra). Use sempre o **código** e pegue o nome da `dim_municipio`.
+6. Na carga completa, um pedido que falha (IBGE ou BCB) **não impede os outros**. O lote fecha como `erro` com a lista do que faltou, o comando devolve 1 e a silver não é carregada. Depois de 3 falhas temporárias seguidas, o resto daquela API é pulado.
+7. **Nomes de município vindos dos agregados não são confiáveis** (a mesma tabela devolveu "Campinas (SP)" numa consulta e "Alta Floresta D'Oeste - RO" em outra). Use sempre o **código** e pegue o nome da `dim_municipio`.
 
 ---
 
@@ -487,7 +491,7 @@ select indicador_id, to_char(max(data), 'YYYY-MM-DD') from silver.fato_indicador
 |---|---|---|
 | IBGE 6579 / 5938 | `GET /agregados/{id}/periodos` → períodos **maiores** que o `ultimo_periodo` | só os anos novos (1 chamada por ano, `N6[all]`) |
 | IBGE 7060 | idem (formato `AAAAMM`) | os meses novos numa chamada `periodos/AAAAMM|AAAAMM` |
-| BCB 432 / 10813 | `ultimo_periodo` (data) | `dataInicial = ultimo_periodo` (sobreposição de 1 dia, segura pelo upsert) até hoje |
+| BCB 432 / 10813 | `ultimo_periodo` (data) | `dataInicial = ultimo_periodo` (sobreposição de 1 dia, segura pelo upsert) até hoje (janela curta; a regra de 31/12 do §3.2 é só do backfill) |
 | Censo 2022 / localidades | estático | só no backfill (localidades pode ser refeito mensalmente) |
 
 Depois de gravar na bronze: `select * from silver.fn_carregar_silver();` e `select * from gold.fn_carregar_gold();` — **sempre**, mesmo sem novidade (barato e garante consistência).

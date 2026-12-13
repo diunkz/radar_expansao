@@ -1,4 +1,4 @@
-"""O que ingerir do IBGE, igual à tabela do spec §3.1. Códigos validados em docs/REFERENCIA_APIS.md."""
+"""O que ingerir, igual ao spec §3.1 e §3.2. Códigos validados em docs/REFERENCIA_APIS.md."""
 
 from dataclasses import dataclass
 
@@ -13,15 +13,22 @@ UFS = (
 
 LOCALIDADES = ("regioes", "estados", "municipios")
 
+SERIES_BCB = ("432", "10813")  # meta da Selic e dólar de compra, diárias
+ANO_INICIAL_BCB = 2020  # mesmo começo do IPCA da tabela 7060
+
 
 @dataclass(frozen=True)
 class Agregado:
-    """Uma tabela do IBGE e como pedir: uma chamada por período e por item de `localidades`."""
+    """Uma tabela do IBGE e como pedir: uma chamada por período e por item de `localidades`.
+
+    Com `lote_anual`, os meses de um ano vão juntos numa chamada.
+    """
 
     codigo: str
     variaveis: str
     localidades: tuple[str, ...] = ("N6[all]",)
     classificacao: str | None = None
+    lote_anual: bool = False
 
 
 IDADES_60_MAIS_E_TOTAL = "100362,93095,93096,93097,93098,49108,49109,60040,60041,6653"
@@ -39,7 +46,11 @@ AGREGADOS = {
             classificacao=f"2[6794]|286[113635]|287[{IDADES_60_MAIS_E_TOTAL}]",
         ),
         Agregado(  # IPCA geral e de produtos farmacêuticos, mensal e em 12 meses
-            "7060", "63|2265", localidades=("N1[all]",), classificacao="315[7169,7662]"
+            "7060",
+            "63|2265",
+            localidades=("N1[all]",),
+            classificacao="315[7169,7662]",
+            lote_anual=True,
         ),
     )
 }

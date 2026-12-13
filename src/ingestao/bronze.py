@@ -6,7 +6,8 @@ A bronze.api_respostas é append-only. A única atualização é no bronze.log_e
 import json
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Any
 from uuid import uuid4
 
 from sqlalchemy import Engine
@@ -16,7 +17,7 @@ from src.comum.config import ocultar_segredos
 from src.comum.log import obter_logger
 from src.ingestao.requisicao import Resposta
 
-TAMANHO_MAXIMO_MENSAGEM = 1000
+TAMANHO_MAXIMO_MENSAGEM = 4000
 
 INSERIR_RESPOSTA = """
 insert into bronze.api_respostas (fonte, endpoint, parametros, url, status_http, payload, lote_id)
@@ -35,6 +36,14 @@ set finalizado_em = now(), status = :status, qtd_chamadas = :qtd_chamadas,
 where lote_id = cast(:lote_id as uuid)
 """
 
+CONTAR_RESPOSTAS = """
+select fonte, coalesce(parametros->>'agregado', parametros->>'serie', 'localidades') as codigo,
+       count(*) as respostas, count(distinct url) as pedidos
+from bronze.api_respostas
+group by 1, 2
+order by 1 desc, 2
+"""
+
 
 @dataclass
 class Lote:
@@ -43,6 +52,7 @@ class Lote:
     lote_id: str
     qtd_chamadas: int = 0
     qtd_respostas_novas: int = 0
+    avisos: list[str] = field(default_factory=list)  # vão para a mensagem do lote com sucesso
 
 
 def salvar_resposta(engine: Engine, resposta: Resposta, lote: Lote) -> bool:
@@ -62,6 +72,11 @@ def salvar_resposta(engine: Engine, resposta: Resposta, lote: Lote) -> bool:
     )
     lote.qtd_respostas_novas += len(linhas)
     return bool(linhas)
+
+
+def contar_respostas(engine: Engine) -> list[dict[str, Any]]:
+    """Conta por fonte e código. Mais respostas que pedidos = há versões do mesmo pedido."""
+    return db.executar_sql(engine, CONTAR_RESPOSTAS)
 
 
 def abrir_lote(engine: Engine, origem: str) -> Lote:
@@ -92,10 +107,10 @@ def execucao(engine: Engine, origem: str) -> Iterator[Lote]:
         yield lote
     except BaseException as erro:  # inclui Ctrl+C: o lote não pode ficar 'rodando' para sempre
         try:
-            fechar_lote(engine, lote, "erro", f"{type(erro).__name__}: {erro}")
+            fechar_lote(engine, lote, "erro", "; ".join([f"{type(erro).__name__}: {erro}", *lote.avisos]))
         except Exception as falha:  # o erro que interessa é o original
             obter_logger(__name__).error(
                 "O lote %s ficou 'rodando' no log: %s", lote.lote_id, ocultar_segredos(str(falha))
             )
         raise
-    fechar_lote(engine, lote, "sucesso")
+    fechar_lote(engine, lote, "sucesso", "; ".join(lote.avisos) or None)

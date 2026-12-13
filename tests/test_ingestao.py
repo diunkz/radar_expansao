@@ -8,7 +8,7 @@ import pytest
 import requests
 from urllib3.exceptions import ReadTimeoutError
 
-from src.comum import config, db
+from src.comum import config, db, log
 from src.comum.config import RAIZ
 from src.ingestao import backfill, bronze, requisicao
 from src.ingestao.catalogo import AGREGADOS, UFS
@@ -42,6 +42,7 @@ def esperas(monkeypatch):
     """Sem .env e sem esperar de verdade; devolve a lista das esperas pedidas."""
     monkeypatch.setattr(config, "carregar_env", lambda: None)
     monkeypatch.setattr(requisicao, "carregar_env", lambda: None)
+    monkeypatch.setattr(log, "carregar_env", lambda: None)
     for nome in ("IBGE_BASE_URL", "TIMEOUT_SEGUNDOS", "PAUSA_ENTRE_CHAMADAS", "USER_AGENT"):
         monkeypatch.delenv(nome, raising=False)
     pedidas = []

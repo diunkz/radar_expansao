@@ -86,12 +86,12 @@ class ClienteIbge:
                 falhas.append(str(uf))
                 seguidas += 1
                 if seguidas == LIMITE_UFS_SEGUIDAS_COM_FALHA:
-                    raise ErroIngestao(
+                    raise ErroTemporario(
                         f"Agregado {agregado}, período {periodo}: {seguidas} UFs seguidas falharam "
                         f"(parei na {uf}). A API parece fora do ar; rode de novo mais tarde."
                     ) from erro
         if falhas:
-            raise ErroIngestao(
+            raise ErroTemporario(
                 f"Agregado {agregado}, período {periodo}: faltaram as UFs {', '.join(falhas)}. "
                 "O que chegou está salvo; rode de novo para completar."
             )

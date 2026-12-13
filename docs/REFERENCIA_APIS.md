@@ -142,6 +142,8 @@ Resposta: `[{"data":"11/12/2026","valor":"5.7401"}, ...]` → **data `dd/MM/aaaa
 | 14 | **Selic com datas futuras** | Consulta 01/11/2026–31/01/2027 retornou 88 linhas, a última em **27/01/2027** | Bronze guarda como veio; **silver filtra `data <= current_date`** |
 | 15 | Selic é **dias corridos**; câmbio é **dias úteis** | 432 tem fins de semana; 10813 não | Agregação mensal: Selic = **valor do último dia do mês (≤ hoje)**; câmbio = **média do mês** e **último dia útil** |
 | 16 | Erros vêm com HTTP **406** e JSON `{"error": ..., "message": ...}` | — | `try/except` + checar `status_code`; não gravar erro na bronze (vai para `bronze.log_execucao`) |
+| 17 | **Janela sem dados → HTTP 404**, não lista vazia | 10813 de 12 a 13/12/2026 (fim de semana) → **404** `Value(s) not found`. Série inexistente também é 404, mas com `A serie nao existe!` | Olhar o texto do erro: o primeiro caso é aviso no ano corrente, o segundo é erro (`spec.md` §3.2) |
+| 18 | Data final **no futuro é aceita** | 432 e 10813 até 31/12/2026 → 200 OK | Pedir sempre o ano inteiro: a URL não muda de um dia para o outro, e só entra versão nova se houver cotação nova |
 
 ### Foto do cenário em 13/12/2026 (só para contexto do PRD — o app calcula sozinho)
 - **Selic meta**: 15,00% em 13/12/2025 → cortes em 19/03 (14,75), 30/04 (14,50), 18/06 (14,25), 06/08 (14,00) e 17/09/2026 (**13,75%**). Δ12m = **−1,25 p.p.**
@@ -151,7 +153,7 @@ Resposta: `[{"data":"11/12/2026","valor":"5.7401"}, ...]` → **data `dd/MM/aaaa
 
 ---
 
-## 4. Plano de chamadas (backfill) — ≈ 85 requisições
+## 4. Plano de chamadas (backfill) — 96 respostas em 13/12/2026 (+1 por período novo) e 5 consultas a `/periodos`
 
 | Bloco | Chamadas | Lote | Volume aprox. |
 |---|---|---|---|

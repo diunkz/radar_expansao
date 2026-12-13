@@ -26,6 +26,10 @@ class ErroIngestao(ErroRadar):
     """A API recusou o pedido ou respondeu algo que não serve. Repetir não adianta."""
 
 
+class ErroSemDados(ErroIngestao):
+    """O pedido está certo, mas a API ainda não tem dados para ele."""
+
+
 class ErroTemporario(ErroIngestao):
     """Falha que pode passar: rede, excesso de chamadas ou resposta cortada. Vale repetir."""
 
@@ -92,13 +96,21 @@ class ClienteHttp:
         if status == 429:
             raise ErroTemporario(f"HTTP 429 (chamadas demais): {url}")
         if status != 200:
-            raise ErroIngestao(f"HTTP {status}: {url} | {resposta.text[:200]}")
+            raise ErroIngestao(f"HTTP {status}: {url} | {_ler_texto(resposta.content)[:200]}")
         try:
             texto = resposta.content.decode("utf-8")
             json.loads(texto)
         except ValueError as erro:
             raise ErroTemporario(f"A resposta não é um JSON válido: {url}") from erro
         return status, texto
+
+
+def _ler_texto(conteudo: bytes) -> str:
+    """Texto de uma mensagem de erro. O BCB diz que manda UTF-8, mas os erros vêm em Latin-1."""
+    try:
+        return conteudo.decode("utf-8")
+    except UnicodeDecodeError:
+        return conteudo.decode("latin-1")
 
 
 def exigir_lista_com_dados(url: str, payload: str) -> None:
