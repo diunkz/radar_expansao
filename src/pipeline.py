@@ -1,8 +1,9 @@
-"""Roda o pipeline do Radar num comando. Por enquanto, só a ingestão: a silver entra na T06.
+"""Roda o pipeline do Radar num comando. Ingestão, silver e checagens; a gold entra na T07.
 
     python -m src.pipeline --modo backfill [--alvo dev|oficial] [--confirmar-oficial]
 
 Reexecutar não duplica: a resposta igual à que já está na bronze é ignorada.
+Carga incompleta para antes da silver.
 """
 
 import argparse
@@ -17,6 +18,7 @@ from src.comum import config, db
 from src.comum.cli import executar_cli
 from src.ingestao import backfill, bronze
 from src.ingestao.requisicao import ClienteHttp, ErroIngestao
+from src.transformacao import executar, validacoes
 
 
 def mostrar_contagem(engine: Engine) -> None:
@@ -26,7 +28,7 @@ def mostrar_contagem(engine: Engine) -> None:
         print(f"  {linha['fonte']:<6}{linha['codigo']:<13}{linha['respostas']:>10}{linha['pedidos']:>9}")
 
 
-def rodar(opcoes: argparse.Namespace) -> None:
+def rodar(opcoes: argparse.Namespace) -> int:
     alvo = config.obter_alvo(opcoes.alvo)
     print(config.descrever_alvo(alvo))
     db.exigir_confirmacao(alvo, opcoes.confirmar_oficial)
@@ -42,6 +44,8 @@ def rodar(opcoes: argparse.Namespace) -> None:
         raise
     mostrar_contagem(engine)
     print(f"\nChamadas: {lote.qtd_chamadas}. Linhas novas na bronze: {lote.qtd_respostas_novas}.")
+    executar.carregar_silver(engine)
+    return validacoes.validar(engine)
 
 
 def main(argumentos: list[str] | None = None) -> int:

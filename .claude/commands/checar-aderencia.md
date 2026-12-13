@@ -29,6 +29,6 @@ Peça ao subagente para revisar: o Top 10 atual (se houver saída), as frases "p
 - `ruff check .` e `pytest -q` passam. Peça ao subagente `designer-ux-dataviz` a revisão do app contra `docs/DESIGN_APP.md`.
 
 **5. Entrega (`docs/DESAFIO_COMPLETO.md` §6)**
-- `prompts/` com 1 prompt por etapa e índice atualizado; README com link do app, prints e "Como eu usei IA"; n8n exportado e print verde; checagens Q1–Q15 rodadas.
+- `prompts/` com 1 prompt por etapa e índice atualizado; README com link do app, prints e "Como eu usei IA"; n8n exportado e print verde; checagens Q1–Q16 rodadas.
 
 Termine com **"O que falta para entregar"** em no máximo 7 itens, do mais crítico para o menos.

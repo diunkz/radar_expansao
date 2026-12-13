@@ -100,7 +100,7 @@ python -m src.banco.migrar --alvo oficial --confirmar-oficial
 2. **Preencher o bloco `OFICIAL_` do `.env`** e conferir: `python -m src.comum.testar_conexao --alvo oficial` (imprime a versão do Postgres e o alvo).
 3. **Aplicar as migrations:** `python -m src.banco.migrar --alvo oficial --status` e depois `python -m src.banco.migrar --alvo oficial --confirmar-oficial`.
 4. **Criar a senha do `app_leitura` no oficial** (uma vez, no *SQL Editor* do painel): `alter role app_leitura with password '<senha forte>';`. Guardar no gerenciador de senhas.
-5. **Carregar os dados:** `python -m src.pipeline --modo backfill --alvo oficial --confirmar-oficial` e depois `python -m src.transformacao.validacoes --alvo oficial` (Q1–Q15 ✅).
+5. **Carregar os dados:** `python -m src.pipeline --modo backfill --alvo oficial --confirmar-oficial` e depois `python -m src.transformacao.validacoes --alvo oficial` (Q1–Q16 ✅).
 6. **n8n:** em *Credentials → Supabase Radar*, trocar host, usuário (`postgres.<ref_oficial>`) e senha → *Test* → salvar. Rodar o workflow uma vez manualmente e tirar o print verde.
 7. **Streamlit Cloud:** em *Settings → Secrets*, colar `alvo = "oficial"` e a seção `[connections.oficial]` → *Reboot app*.
 8. **Local:** deixar `SUPABASE_ALVO=dev` no `.env` para não escrever no oficial por engano.

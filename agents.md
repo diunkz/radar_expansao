@@ -151,7 +151,7 @@ Restrições: siga agents.md; não altere o modelo sem atualizar o spec.
 
 - **Fonte da verdade, nesta ordem:** `prd.md` → `spec.md` → `docs/TAREFAS.md` (tarefas com critério de aceite) → código. Código que não aponta para uma tarefa e uma seção do spec não entra.
 - **Ciclo:** `/tarefa Tnn` → plano → ok do humano → código → `/validar` → revisor (subagente) → commit → `/registrar-prompt`. Detalhes em `docs/COMO_TRABALHAMOS.md`.
-- **Portões:** `ruff` (formatação e lint, aplicado pelo hook a cada edição), `pytest` (regras críticas: parse, lotes, percentil, penalidade, sinais) e checagens Q1–Q15.
+- **Portões:** `ruff` (formatação e lint, aplicado pelo hook a cada edição), `pytest` (regras críticas: parse, lotes, percentil, penalidade, sinais) e checagens Q1–Q16.
 - **App:** visual e textos seguem `docs/DESIGN_APP.md`.
 
 ## 11. Conhecimento de negócio (Datacast) — como usar

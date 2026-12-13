@@ -139,7 +139,7 @@ Resposta: `[{"data":"11/12/2026","valor":"5.7401"}, ...]` → **data `dd/MM/aaaa
 |---|---|---|---|
 | 12 | **Sem datas → erro** | `.../sgs.432/dados?formato=json` → **HTTP 406** "O sistema aceita uma janela de consulta de, no máximo, 10 anos em séries de periodicidade diária" | Sempre enviar `dataInicial` e `dataFinal` |
 | 13 | **Janela > 10 anos → erro** | 01/01/2015–31/12/2025 → **HTTP 406** (mesma mensagem). 01/01/2016–31/12/2025 → 200 OK (≈98 KB para a 10813) | **1 chamada por ano-calendário** (simples, auditável, muito abaixo do limite) |
-| 14 | **Selic com datas futuras** | Consulta 01/11/2026–31/01/2027 retornou 88 linhas, a última em **27/01/2027** | Bronze guarda como veio; **silver filtra `data <= current_date`** |
+| 14 | **Selic com datas futuras** | Consulta 01/11/2026–31/01/2027 retornou 88 linhas, a última em **27/01/2027** | Bronze guarda como veio; **silver filtra até hoje, na data de São Paulo** (`spec.md` §5.3, S8) |
 | 15 | Selic é **dias corridos**; câmbio é **dias úteis** | 432 tem fins de semana; 10813 não | Agregação mensal: Selic = **valor do último dia do mês (≤ hoje)**; câmbio = **média do mês** e **último dia útil** |
 | 16 | Erros vêm com HTTP **406** e JSON `{"error": ..., "message": ...}` | — | `try/except` + checar `status_code`; não gravar erro na bronze (vai para `bronze.log_execucao`) |
 | 17 | **Janela sem dados → HTTP 404**, não lista vazia | 10813 de 12 a 13/12/2026 (fim de semana) → **404** `Value(s) not found`. Série inexistente também é 404, mas com `A serie nao existe!` | Olhar o texto do erro: o primeiro é aviso só para o dólar em janeiro; o resto é erro (`spec.md` §3.2) |

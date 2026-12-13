@@ -384,8 +384,12 @@ cross join lateral jsonb_array_elements(v->'resultados') r
 cross join lateral jsonb_array_elements(r->'series')     s
 cross join lateral jsonb_each_text(s->'serie')           p
 where b.fonte = 'IBGE'
-  and b.endpoint like '/api/v3/agregados/%';
+  and b.endpoint like '/api/v3/agregados/%'
+offset 0;   -- calcula as colunas antes de qualquer ordenação de fora (ver abaixo)
 ```
+**Por que o `offset 0`:** sem ele, um `group by` ou `order by` sobre a view carrega o JSON inteiro em cada linha e estoura o disco temporário do Supabase (testado em 13/12/2026: `No space left on device`). Com ele, abrir toda a bronze leva cerca de 4 s. Não remover.
+
+**Ao usar a view em outra consulta:** abra uma vez num CTE `materialized` e só depois cruze com outras tabelas. Cruzando direto, o Postgres reabre o JSON para cada linha da outra tabela (na carga da silver: ~27 s contra ~5 s; o Supabase corta em 2 min).
 
 ### 5.2 Achatar o JSON do BCB
 ```sql
@@ -398,7 +402,8 @@ select
   case when e->>'valor' ~ '^-?\d+(\.\d+)?$' then (e->>'valor')::numeric end as valor
 from bronze.api_respostas b
 cross join lateral jsonb_array_elements(b.payload) e
-where b.fonte = 'BCB';
+where b.fonte = 'BCB'
+offset 0;
 ```
 
 ### 5.3 Regras (todas idempotentes, via `insert ... on conflict do update`)
@@ -409,9 +414,9 @@ where b.fonte = 'BCB';
 | S3 | **Valores ausentes**: qualquer texto que não case com `^-?\d+(\.\d+)?$` vira `NULL`. **Exceção:** na tabela 9514, `-` significa zero (ninguém na faixa de idade) e vira `0` (já feito nas views; prova em `notebooks/01_exploracao_apis.ipynb` §3.4) |
 | S4 | **Tipos**: `municipio_id` = `int` (7 dígitos); valores = `numeric`; períodos IBGE anuais = `smallint`; mensais `AAAAMM` → `to_date(periodo,'YYYYMM')`; datas BCB `dd/MM/aaaa` → `date` |
 | S5 | **Mapeamento indicador**: linha da view → `indicador_id` por (`agregado`, `variavel`, `categorias`) conforme `dim_indicador` |
-| S6 | `populacao_60_mais_censo` = **soma** das 9 categorias de idade 60+ da tabela 9514 por município; `bronze_id` = o do payload da UF |
-| S7 | **Duplicados**: se a mesma chave (município, indicador, ano) / (data, indicador) aparecer em mais de um payload, vale o **mais recente** (`distinct on ... order by ingerido_em desc, bronze_id desc`) |
-| S8 | **Selic**: só entra `data <= current_date` (a série traz datas futuras) |
+| S6 | `populacao_60_mais_censo` = **soma** das 9 categorias de idade 60+ da tabela 9514 por município (NULL se faltar alguma); `bronze_id` = o do payload da UF |
+| S7 | **Duplicados**: se a mesma chave (município, indicador, ano) / (data, indicador) aparecer em mais de um payload, vale o **mais recente** (`distinct on ... order by ingerido_em desc, bronze_id desc`). **Limitação:** se o IBGE publicar um valor, mudar e depois voltar ao anterior, a volta não é percebida, porque a bronze já tem aquela resposta (§4.1) |
+| S8 | **Selic**: só entra data até hoje (a série traz datas futuras). "Hoje" é a data de São Paulo, `(now() at time zone 'America/Sao_Paulo')::date`: o banco usa UTC, e depois das 21h `current_date` já é amanhã |
 | S9 | Só entram municípios presentes em `dim_municipio` (integridade); linhas órfãs vão para a contagem `rejeitados` no retorno da função |
 | S10 | A função retorna uma tabela `(etapa, linhas_inseridas, linhas_atualizadas, rejeitados)` para o log |
 
@@ -551,12 +556,13 @@ where g.municipio_id = 3509502;   -- Campinas-SP (troque à vontade)
 | Q7 | `nota_final` | entre 0 e 100; sem nulos entre elegíveis |
 | Q8 | Duplicados nas PKs da silver | 0 |
 | Q9 | Meses faltando em `contexto_macro` desde 2020-01 | 0 |
-| Q10 | Selic com data futura na silver | 0 |
+| Q10 | Selic com data futura na silver (hoje = data de São Paulo, S8) | 0 |
 | Q11 | Reexecutar o pipeline | contagens idênticas (idempotência) |
 | Q12 | `area_km2` e `densidade_hab_km2` | > 0 para todos os municípios com Censo 2022 |
 | Q13 | `ipca_acum_periodo_pct` | mesmo valor para todos os municípios (é nacional) e coerente com o IPCA acumulado oficial do período |
 | Q14 | Penalidade aplicada certo | `nota_final = round(nota_base * fator_penalidade, 1)` em 100% dos elegíveis; `fator_penalidade = 0,90` ⇔ `alerta_diluicao = true` |
 | Q15 | Alcance do alerta (informativo, não bloqueia) | imprimir % de elegíveis com alerta, quantos do Top 10 a penalidade troca e quantos alertas são de cidades com PIB muito ligado ao agro. Se o alerta pegar menos de 5% ou mais de 60% dos elegíveis, ou trocar > 3 do Top 10, **revisar com o squad** (PRD §5.3) |
+| Q16 | Municípios por ano em `populacao_estimada` e `pib_mil_reais`, em **todos** os anos | ≥ 5.570 linhas e ≥ 5.550 com valor por ano, sem ano faltando no meio (fora 2007, 2010, 2022 e 2023 da população, que o IBGE não publicou). Pega ano perdido ou pela metade, que Q2 e Q3 só veem no mais recente |
 
 ---
 

@@ -4,7 +4,7 @@
 
 ## 1. O método em 3 linhas
 1. **SDD leve (Spec-Driven Development):** a spec manda. `prd.md` (o quê e por quê) → `spec.md` (como) → `docs/TAREFAS.md` (tarefas pequenas, cada uma com seção do spec e **critério de aceite**). A IA implementa **uma tarefa por vez**, a partir da spec, e não "do zero".
-2. **Harness:** o ambiente em volta da IA que deixa o resultado previsível: regras (`CLAUDE.md` + `agents.md`), permissões e **hooks** (`.claude/settings.json`), comandos de etapa (`/tarefa`, `/validar`, `/checar-aderencia`, `/registrar-prompt`), **subagentes revisores** (negócio, dados/SQL, UX) e **portões** automáticos (ruff, pytest, checagens Q1–Q15).
+2. **Harness:** o ambiente em volta da IA que deixa o resultado previsível: regras (`CLAUDE.md` + `agents.md`), permissões e **hooks** (`.claude/settings.json`), comandos de etapa (`/tarefa`, `/validar`, `/checar-aderencia`, `/registrar-prompt`), **subagentes revisores** (negócio, dados/SQL, UX) e **portões** automáticos (ruff, pytest, checagens Q1–Q16).
 3. **Humano no comando:** a IA propõe o plano, o humano aprova, a IA implementa, os portões validam, um revisor independente opina, o humano faz o commit.
 
 **Por que isso e não outra coisa:** a avaliação pesa *Planejamento* e *Uso de IA* tanto quanto o código. SDD deixa rastro (docs antes do código, tarefa ↔ spec ↔ commit ↔ prompt). O harness evita os "erros comuns" do enunciado (segredo no Git, transformar na ingestão, copiar da IA sem revisar) por regra, e não por memória. Ficou de fora, por ser grande demais para 1 semana: TDD estrito em tudo, multiagentes autônomos, CI/CD completo.

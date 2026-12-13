@@ -95,7 +95,7 @@ Critério de pronto: Q1, Q2, Q3, Q8 e Q10 do spec §10 passando; mostre 3 munic�
 ```text
 Siga agents.md e spec.md §4.3, §6 e §10. Pesos e filtros devem ser lidos de gold.metodologia_ranking.
 Crie src/banco/sql/repetiveis/R30__fn_carregar_gold.sql com gold.fn_carregar_gold() (uma transação, truncate + insert) para indicadores_municipio (com densidade, crescimento real do PIB e alerta_diluicao), ranking_expansao (nota_base, fator_penalidade, nota_final, posicao_pesos_iguais, posicao_sem_penalidade — spec §6.2), contexto_macro (com spread farma) e momento_expansao (4 sinais, pontuação e texto_explicativo; em Cautela o texto diz "segurar o caixa").
-Crie src/transformacao/validacoes.py (Pandas) com as checagens Q1–Q15 imprimindo ✅/❌ (Q15 só informa), e inclua no pipeline.
+Crie src/transformacao/validacoes.py (Pandas) com as checagens Q1–Q16 imprimindo ✅/❌ (Q15 só informa), e inclua no pipeline.
 Depois rode tudo e me mostre: Top 10 nacional com as 5 notas, nota_base, alerta e nota_final; quantos do Top 10 se mantêm com pesos iguais; quantas cidades a penalidade troca no Top 10; % de elegíveis com alerta; a linha mais recente de contexto_macro e o momento_expansao.
 Critério de pronto: todas as checagens ✅ e o Top 10 faz sentido para o squad (vamos revisar juntos).
 ```
