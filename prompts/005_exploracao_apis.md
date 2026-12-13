@@ -6,7 +6,7 @@
 | **Etapa do desafio** | 2 Exploração |
 | **Ferramenta** | Claude Code (extensão do VS Code) |
 | **Quem conduziu** | `<preencher pelo squad>` |
-| **Commits relacionados** | nenhum ainda: a pasta não era um repositório Git nesta data `<preencher pelo squad>` |
+| **Commits relacionados** | `c74afb5` (a pasta só virou repositório Git depois desta etapa) |
 
 ## Prompt
 O texto foi colado duas vezes na mesma mensagem; está abaixo como foi enviado.

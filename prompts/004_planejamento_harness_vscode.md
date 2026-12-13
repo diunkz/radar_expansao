@@ -6,7 +6,7 @@
 | **Etapa do desafio** | 1 – Planejamento com IA (preparação das Etapas 3–8) |
 | **Ferramenta** | Claude (Projeto no claude.ai) |
 | **Quem conduziu** | Diego Lima |
-| **Commits relacionados** | `<preencher após o commit>` |
+| **Commits relacionados** | `b9c5007` `aee70fa` `729cd17` |
 
 ## Prompt
 ```text

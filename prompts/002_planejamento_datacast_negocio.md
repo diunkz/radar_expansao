@@ -6,7 +6,7 @@
 | **Etapa do desafio** | 1 – Planejamento com IA |
 | **Ferramenta** | Claude (Projeto no claude.ai, thread de trabalho com acesso aos arquivos do kit) |
 | **Quem conduziu** | Diego Lima |
-| **Commits relacionados** | `<preencher após o commit>` |
+| **Commits relacionados** | `b560b43` |
 
 ## Contexto
 O `Datacast.m4a` (19 min 48 s) foi transcrito duas vezes: Whisper *small* (com tempos, mais erros) e TurboScribe (mais limpa, sem tempos). Uma primeira rodada com IA gerou a **v1.1** do `prd.md`, do `spec.md` e do `DESAFIO_COMPLETO.md` §11 (densidade, alerta de diluição, 4º sinal do semáforo, perfis de peso), deixando 3 pontos **[DECIDIR]**. O prompt daquela rodada não foi guardado `<colar aqui se alguém tiver>`. Este registro cobre a rodada seguinte (v1.1 → v1.2).

@@ -6,7 +6,7 @@
 | **Etapa do desafio** | 1 – Planejamento com IA |
 | **Ferramenta** | Claude (chat no painel do Claude in Chrome, com a página do desafio aberta) |
 | **Quem conduziu** | Diego Lima |
-| **Commits relacionados** | `<preencher após o primeiro commit>` |
+| **Commits relacionados** | `b560b43` `b9c5007` `513e1dc` |
 
 ## Prompt
 ```text

@@ -6,7 +6,7 @@
 | **Etapa do desafio** | 1 – Planejamento com IA (preparação da Etapa 3) |
 | **Ferramenta** | Claude (Projeto no claude.ai) |
 | **Quem conduziu** | Diego Lima |
-| **Commits relacionados** | `<preencher após o commit>` |
+| **Commits relacionados** | `b9c5007` |
 
 ## Contexto
 O grupo tem um Supabase oficial (criado pela dona do projeto oficial, região São Paulo, plano Free). O Diego criou um Supabase próprio para testes e quer trocar para o oficial sem mexer em código.
