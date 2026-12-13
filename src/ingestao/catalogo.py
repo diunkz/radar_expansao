@@ -14,6 +14,7 @@ UFS = (
 LOCALIDADES = ("regioes", "estados", "municipios")
 
 SERIES_BCB = ("432", "10813")  # meta da Selic e dólar de compra, diárias
+SERIE_DO_DOLAR = "10813"  # só dias úteis: pode não ter cotação no começo de janeiro
 ANO_INICIAL_BCB = 2020  # mesmo começo do IPCA da tabela 7060
 
 

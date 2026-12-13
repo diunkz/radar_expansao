@@ -20,7 +20,14 @@ from src.comum import config, db
 from src.comum.cli import executar_cli
 from src.comum.log import obter_logger
 from src.ingestao import bronze
-from src.ingestao.catalogo import AGREGADOS, ANO_INICIAL_BCB, LOCALIDADES, SERIES_BCB, Agregado
+from src.ingestao.catalogo import (
+    AGREGADOS,
+    ANO_INICIAL_BCB,
+    LOCALIDADES,
+    SERIE_DO_DOLAR,
+    SERIES_BCB,
+    Agregado,
+)
 from src.ingestao.cliente_bcb import ClienteBcb
 from src.ingestao.cliente_ibge import ClienteIbge
 from src.ingestao.requisicao import ClienteHttp, ErroIngestao, ErroSemDados, ErroTemporario, Resposta
@@ -80,7 +87,8 @@ class Carga:
             # Sempre até 31/12: com a data de hoje, a URL mudaria e o ano entraria de novo mesmo sem novidade.
             resposta = bcb.buscar_serie(codigo, date(ano, 1, 1), date(ano, 12, 31))
         except ErroSemDados:
-            if ano != hoje.year:
+            # Só o dólar, só em janeiro. Em outro caso, aceitar esconderia uma falha do BCB.
+            if not (codigo == SERIE_DO_DOLAR and ano == hoje.year and hoje.month == 1):
                 raise
             self.lote.avisos.append(f"BCB {codigo} {ano} ainda não tem dados")
             self.log.warning(self.lote.avisos[-1])

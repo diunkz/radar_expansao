@@ -162,17 +162,30 @@ def test_bcb_usa_o_ano_inteiro_para_a_url_nao_mudar_todo_dia(banco_falso):
     assert set(url for url, _ in banco_falso["respostas"]) == urls
 
 
-def test_ano_corrente_sem_cotacao_e_aviso_mas_ano_passado_e_erro(banco_falso):
-    def falha(url, ano):
-        return (404, SEM_DADOS) if f"10813/dados?formato=json&dataInicial=01/01/{ano}" in url else None
+def sem_dados(serie, ano):
+    trecho = f"bcdata.sgs.{serie}/dados?formato=json&dataInicial=01/01/{ano}"
+    return lambda url: (404, SEM_DADOS) if trecho in url else None
 
-    lote, _ = carregar(lambda url: falha(url, 2026))
-    assert lote.qtd_respostas_novas == 95
-    assert banco_falso["fechamentos"][-1]["status"] == "sucesso"
-    assert "10813 2026" in banco_falso["fechamentos"][-1]["mensagem"]
 
-    with pytest.raises(ErroIngestao, match="10813 2021"):
-        carregar(lambda url: falha(url, 2021))
+def test_dolar_sem_cotacao_em_janeiro_e_aviso(banco_falso):
+    carregar(sem_dados("10813", 2027), hoje=date(2027, 1, 1))
+    fechamento = banco_falso["fechamentos"][-1]
+    assert fechamento["status"] == "sucesso"
+    assert "10813 2027 ainda não tem dados" in fechamento["mensagem"]
+
+
+@pytest.mark.parametrize(
+    ("serie", "ano", "hoje"),
+    [
+        ("10813", 2026, date(2026, 12, 13)),  # fora de janeiro
+        ("10813", 2026, date(2027, 1, 2)),  # ano passado
+        ("432", 2027, date(2027, 1, 1)),  # a Selic tem valor todo dia, até em feriado
+    ],
+)
+def test_sem_dados_em_qualquer_outro_caso_e_erro(banco_falso, serie, ano, hoje):
+    with pytest.raises(ErroIngestao, match=f"{serie} {ano}"):
+        carregar(sem_dados(serie, ano), hoje=hoje)
+    assert banco_falso["fechamentos"][-1]["status"] == "erro"
 
 
 def test_falha_em_um_item_nao_para_os_outros_e_o_lote_fecha_como_erro(banco_falso):
@@ -240,16 +253,16 @@ def test_api_instavel_com_ufs_faltando_todo_ano_tambem_e_abandonada(banco_falso)
 
 def test_log_do_lote_guarda_a_causa_mesmo_com_muitas_falhas(banco_falso):
     def falha(url):
-        if "10813/dados?formato=json&dataInicial=01/01/2026" in url:
+        if "10813/dados?formato=json&dataInicial=01/01/2027" in url:
             return 404, SEM_DADOS
         return (403, "bloqueado") if "/variaveis/" in url else None
 
     with pytest.raises(ErroIngestao):
-        carregar(falha)
+        carregar(falha, hoje=date(2027, 1, 1))
     mensagem = banco_falso["fechamentos"][-1]["mensagem"]
     assert "HTTP 403" in mensagem
     assert "7060 2026" in mensagem  # o último que faltou também está na lista
-    assert "10813 2026 ainda não tem dados" in mensagem  # o aviso não some quando há erro
+    assert "10813 2027 ainda não tem dados" in mensagem  # o aviso não some quando há erro
 
 
 # --- pipeline -------------------------------------------------------------------------------------

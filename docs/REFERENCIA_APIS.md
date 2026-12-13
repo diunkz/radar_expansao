@@ -142,7 +142,7 @@ Resposta: `[{"data":"11/12/2026","valor":"5.7401"}, ...]` → **data `dd/MM/aaaa
 | 14 | **Selic com datas futuras** | Consulta 01/11/2026–31/01/2027 retornou 88 linhas, a última em **27/01/2027** | Bronze guarda como veio; **silver filtra `data <= current_date`** |
 | 15 | Selic é **dias corridos**; câmbio é **dias úteis** | 432 tem fins de semana; 10813 não | Agregação mensal: Selic = **valor do último dia do mês (≤ hoje)**; câmbio = **média do mês** e **último dia útil** |
 | 16 | Erros vêm com HTTP **406** e JSON `{"error": ..., "message": ...}` | — | `try/except` + checar `status_code`; não gravar erro na bronze (vai para `bronze.log_execucao`) |
-| 17 | **Janela sem dados → HTTP 404**, não lista vazia | 10813 de 12 a 13/12/2026 (fim de semana) → **404** `Value(s) not found`. Série inexistente também é 404, mas com `A serie nao existe!` | Olhar o texto do erro: o primeiro caso é aviso no ano corrente, o segundo é erro (`spec.md` §3.2) |
+| 17 | **Janela sem dados → HTTP 404**, não lista vazia | 10813 de 12 a 13/12/2026 (fim de semana) → **404** `Value(s) not found`. Série inexistente também é 404, mas com `A serie nao existe!` | Olhar o texto do erro: o primeiro é aviso só para o dólar em janeiro; o resto é erro (`spec.md` §3.2) |
 | 18 | Data final **no futuro é aceita** | 432 e 10813 até 31/12/2026 → 200 OK | Pedir sempre o ano inteiro: a URL não muda de um dia para o outro, e só entra versão nova se houver cotação nova |
 
 ### Foto do cenário em 13/12/2026 (só para contexto do PRD — o app calcula sozinho)

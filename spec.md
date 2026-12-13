@@ -95,7 +95,7 @@ Detalhes, respostas de exemplo e todas as pegadinhas: `docs/REFERENCIA_APIS.md`.
 | `cambio_usd_compra` | `/dados/serie/bcdata.sgs.10813/dados` | idem | idem |
 
 - **Data final fixa em 31/12**, e não "hoje": a data faz parte da URL, que é chave da bronze (§4.1). Com "hoje", reexecutar em outro dia gravaria o ano de novo mesmo sem novidade. No ano corrente, cotação nova ainda gera uma versão nova do ano (o dólar, a cada dia útil), e a silver usa a mais recente (S7). A Selic traz datas futuras; a silver descarta (S8). Vale para o backfill; o incremental tem janela própria (§7).
-- **Janela sem dados** = HTTP 404 com `Value(s) not found` (ex.: dólar nos primeiros dias de janeiro). No ano corrente é aviso em `log_execucao.mensagem`; em ano passado, ou com qualquer outro 404, é erro.
+- **Janela sem dados** = HTTP 404 com `Value(s) not found` (ex.: dólar nos primeiros dias de janeiro). Só é aviso (em `log_execucao.mensagem`) para o dólar, no ano corrente e em janeiro; em qualquer outro caso é erro. A Selic tem valor todo dia.
 
 ### 3.3 Como lidamos com o limite da API do IBGE (D-02)
 1. **Nunca** pedir `periodos/all` com `N6[all]` (testado: HTTP 500 genérico).
