@@ -12,7 +12,7 @@
 | T03 | D2 | Cliente IBGE + gravação na bronze | §3.1, §3.3, §4.1 | T02 | 6579/2026, 5938/2023 e 4714/2022 na bronze; rodar de novo = 0 linhas novas; teste do fallback por UF com mock | dados-sql | ✅ `2e7ea0f` |
 | T04 | D2 | Notebook de exploração das APIs (Etapa 2) | §3, `REFERENCIA_APIS.md` | — | Notebook mostra estrutura do JSON, valores especiais (`...`, `-`), 4714 (vars 93/6318/614) e o HTTP 500 do `all × N6[all]` | — | ✅ `c74afb5` |
 | T05 | D3 | Cliente BCB + backfill completo | §3.2, §3 | T03 | Backfill sem erro; contagem por fonte/agregado/série; rodar de novo não duplica | dados-sql | ✅ `2986e8e` |
-| T06 | D3 | Silver: views + `fn_carregar_silver` | §4.2, §5 | T05 | Q1, Q2, Q3, Q8, Q10 ✅; 3 municípios de exemplo com todos os indicadores | dados-sql | ⬜ |
+| T06 | D3 | Silver: views + `fn_carregar_silver` | §4.2, §5 | T05 | Q1, Q2, Q3, Q8, Q10 ✅; 3 municípios de exemplo com todos os indicadores | dados-sql | ✅ `542596d` |
 | T07 | D4 | Gold: indicadores, ranking (penalidade), macro, momento | §4.3, §6 | T06 | Q1–Q16 ✅; Top 10 com `nota_base`, alerta e `nota_final`; robustez e efeito da penalidade impressos | dados-sql | ⬜ |
 | T08 | D4 | Revisão de negócio do ranking (Prompt 6b) | PRD §5 | T07 | Veredito do subagente registrado; squad decide e, se mudar peso/fator, PRD → spec → seed (nova `versao`) | negócio | ⬜ |
 | T09 | D4 | Incremental Python | §7 | T07 | Logo após o backfill: 0 chamadas de dados ao IBGE (só `/periodos`), nada duplicado | dados-sql | ⬜ |
@@ -25,6 +25,12 @@
 | T16 | D6 | App: Cenário econômico + Como calculamos | §12, PRD §5.6 | T14 | Semáforo com 4 sinais e texto; em Cautela diz "segurar o caixa"; metodologia lida da gold | ux + negócio | ⬜ |
 | T17 | D6 | Deploy no Streamlit Cloud | §12 | T12, T16 | Link público abre em < 5 s (cache), lendo o oficial | ux | ⬜ |
 | T18 | D7 | README, prints e pitch | README, `docs/PITCH_6_SLIDES.md` | T17 | `/checar-aderencia` sem ❌; citações conferidas e ouvidas | negócio + ux | ⬜ |
+
+## Atenção: achados da revisão da T06 para as próximas tarefas
+- **T09 e T11 — ano pela metade:** a marca d'água é `max(ano)`. Se um período novo entrar sem algumas UFs, o incremental acha que já tem o ano e nunca completa. Sugestão: só contar ano completo. Muda o spec §7.
+- **T09 e T11 — formato do IPCA:** `vw_ultimo_periodo` devolve `2026-11-01` e a API usa `202611`. Comparados como texto, todo mês de 2026 pareceria novo. Muda o spec §7.
+- **T11 — resposta ruim na bronze:** o n8n grava direto. Validar que a resposta é uma lista não vazia antes de gravar, senão a silver trava e a linha não pode ser apagada.
+- **T09 — município novo:** localidades só vêm no backfill. Buscar de novo quando houver ano novo.
 
 ## Grafo de dependências
 ```
