@@ -33,7 +33,7 @@ OFICIAL_PROJECT_REF=<ref do projeto do grupo>
 OFICIAL_POOLER_HOST=<copiar do painel do projeto do grupo>
 OFICIAL_DB_PASSWORD=<senha do projeto do grupo>
 ```
-- `src/comum/config.py` monta a URL a partir das partes (`postgresql+psycopg2://postgres.<ref>:<senha codificada>@<host>:5432/postgres?sslmode=require`), codificando a senha com `urllib.parse.quote_plus`. Por isso **não é preciso codificar caracteres especiais da senha à mão**.
+- `src/comum/config.py` monta a URL a partir das partes (`postgresql+psycopg2://postgres.<ref>:<senha codificada>@<host>:5432/postgres?sslmode=require`), codificando a senha com `urllib.parse.quote(senha, safe="")`. Por isso **não é preciso codificar caracteres especiais da senha à mão**.
 - O host do pooler muda de projeto para projeto (`aws-0-…` ou `aws-1-…`): **sempre copie do painel** (*Connect → Session pooler*).
 - Quem só trabalha no oficial pode deixar o bloco `DEV_` vazio, e vice-versa.
 
@@ -47,7 +47,7 @@ url = "postgresql://app_leitura.<ref_dev>:<senha_codificada>@<host_dev>:5432/pos
 [connections.oficial]
 url = "postgresql://app_leitura.<ref_oficial>:<senha_codificada>@<host_oficial>:5432/postgres?sslmode=require"
 ```
-O app abre a conexão com `st.connection(st.secrets.get("alvo", "oficial"), type="sql")`. Aqui a senha vai dentro da URL: se tiver caractere especial (`@ : / ? # %`), codifique (ex.: `python -c "import urllib.parse;print(urllib.parse.quote_plus('SENHA'))"`), ou use uma senha só com letras e números para o `app_leitura`.
+O app abre a conexão com `st.connection(st.secrets.get("alvo", "oficial"), type="sql")`. Aqui a senha vai dentro da URL: se tiver caractere especial (`@ : / ? # %`), codifique (ex.: `python -c "import urllib.parse;print(urllib.parse.quote('SENHA', safe=''))"`), ou use uma senha só com letras e números para o `app_leitura`.
 
 ---
 
@@ -88,7 +88,7 @@ python -m src.banco.migrar --alvo dev --status          # o que já foi aplicado
 python -m src.banco.migrar --alvo dev                   # aplica no dev
 python -m src.banco.migrar --alvo oficial --confirmar-oficial
 ```
-`migrar.py`, `pipeline.py` e `validacoes.py` sempre imprimem no início: `ALVO: oficial (ref ab…yz, host …)`. No oficial, comandos que **escrevem** exigem `--confirmar-oficial`.
+`migrar.py`, `pipeline.py` e `validacoes.py` sempre imprimem no início: `ALVO: oficial (ref ab…yz)`. No oficial, comandos que **escrevem** exigem `--confirmar-oficial`.
 
 ---
 

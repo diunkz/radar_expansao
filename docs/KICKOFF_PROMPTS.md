@@ -29,7 +29,7 @@ Responda em checklist curto. Não altere nenhum arquivo.
 ```text
 Siga agents.md. Implemente a estrutura de pastas do spec.md §13 (sem lógica de negócio ainda):
 - src/__init__.py e pacotes vazios com __init__.py
-- src/comum/config.py: lê o .env com python-dotenv (nomes do .env.example). Função obter_alvo(alvo_cli=None) → 'dev'|'oficial' (prioridade: argumento --alvo, depois SUPABASE_ALVO, padrão 'dev'). Função url_banco(alvo) que monta postgresql+psycopg2://postgres.<REF>:<senha com urllib.parse.quote_plus>@<HOST>:<DB_PORTA>/<DB_NOME>?sslmode=require a partir de <ALVO>_PROJECT_REF, <ALVO>_POOLER_HOST e <ALVO>_DB_PASSWORD; erro claro se faltar variável. Função descrever_alvo(alvo) que devolve "ALVO: oficial (ref ab…yz)" sem senha.
+- src/comum/config.py: lê o .env com python-dotenv (nomes do .env.example). Função obter_alvo(alvo_cli=None) → 'dev'|'oficial' (prioridade: argumento --alvo, depois SUPABASE_ALVO, padrão 'dev'). Função url_banco(alvo) que monta postgresql+psycopg2://postgres.<REF>:<senha com urllib.parse.quote(senha, safe="")>@<HOST>:<DB_PORTA>/<DB_NOME>?sslmode=require a partir de <ALVO>_PROJECT_REF, <ALVO>_POOLER_HOST e <ALVO>_DB_PASSWORD; erro claro se faltar variável. Função descrever_alvo(alvo) que devolve "ALVO: oficial (ref ab…yz)" sem senha.
 - src/comum/db.py: cria engine SQLAlchemy a partir de url_banco(alvo); funções executar_sql(sql, params=None) e ler_df(sql, params=None); helper exigir_confirmacao(alvo, confirmado) que aborta se alvo == 'oficial' e confirmado for falso.
 - src/comum/log.py: logger padrão (formato com data, nível, módulo)
 - src/comum/testar_conexao.py (--alvo opcional): imprime descrever_alvo e "select version()".

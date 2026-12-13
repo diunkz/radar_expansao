@@ -653,7 +653,7 @@ radar-expansao/
 │   └── 01_exploracao_apis.ipynb  # Etapa 2, executado com as saídas salvas
 ├── src/
 │   ├── __init__.py
-│   ├── comum/                    # config.py (lê SUPABASE_ALVO e monta a URL), db.py, log.py, testar_conexao.py
+│   ├── comum/                    # config.py (lê SUPABASE_ALVO e monta a URL), db.py, cli.py (erro sem traceback nem segredo), log.py, testar_conexao.py
 │   ├── banco/
 │   │   ├── migrar.py             # aplica migrations no alvo (--alvo, --status, --confirmar-oficial)
 │   │   └── sql/
