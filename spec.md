@@ -98,7 +98,7 @@ Detalhes, respostas de exemplo e todas as pegadinhas: `docs/REFERENCIA_APIS.md`.
 1. **Nunca** pedir `periodos/all` com `N6[all]` (testado: HTTP 500 genérico).
 2. Lote padrão: **1 período × 1 variável × todos os municípios** (≈ 5,6 mil valores, ≈ 680 KB, < 1 s).
 3. Tabela com classificação (9514): **1 UF por chamada**.
-4. Se uma chamada falhar 3 vezes (retry exponencial 2 s → 4 s → 8 s), o cliente **cai para lotes por UF** (`N6[N3[uf]]`) daquele período e segue.
+4. Até **3 tentativas** por chamada, com esperas de 2 s e 4 s, só para o que pode passar sozinho (rede, 429, 5xx, tempo esgotado). Se o lote `N6[all]` ainda falhar com 5xx ou tempo esgotado, o cliente **cai para lotes por UF** (`N6[N3[uf]]`) daquele período e segue; UF que falhar é listada no erro, e 3 UFs seguidas com falha encerram a busca. Erro 4xx para na hora.
 5. Pausa de 0,5 s entre chamadas; `timeout=60`.
 6. **Nomes de município vindos dos agregados não são confiáveis** (a mesma tabela devolveu "Campinas (SP)" numa consulta e "Alta Floresta D'Oeste - RO" em outra). Use sempre o **código** e pegue o nome da `dim_municipio`.
 
@@ -141,8 +141,10 @@ create table if not exists bronze.log_execucao (
 ```
 
 Regras da bronze:
-- Só respostas **HTTP 200** entram em `api_respostas`; erros vão para `log_execucao.mensagem`.
+- Só respostas **HTTP 200 com uma lista JSON não vazia** entram em `api_respostas` (um objeto de erro travaria a view do §5.1 e não poderia ser apagado); erros vão para `log_execucao.mensagem`.
 - Inserção sempre com `on conflict (url, payload_hash) do nothing` → **reexecutar não duplica**; se o IBGE revisar um número, o payload muda, o hash muda e a nova versão é guardada (histórico preservado).
+- `url` é gravada sempre na forma **legível** (`N6[all]`, `93|6318`; nunca `%5B` ou `%7C`), no Python e no n8n. Ela faz parte da chave: com formas diferentes, a mesma resposta entraria duas vezes.
+- Exceção ao append-only: `log_execucao` recebe `update` para fechar o lote (status, contagens e fim). `api_respostas` nunca.
 - `parametros` sempre traz: IBGE → `agregado`, `variavel`, `periodo`, `localidades`, `classificacao` (se houver); BCB → `serie`, `dataInicial`, `dataFinal`; localidades → `recurso`.
 
 ### 4.2 Silver — modelo estrela
@@ -562,7 +564,7 @@ where g.municipio_id = 3509502;   -- Campinas-SP (troque à vontade)
 | 2 | **Postgres** – iniciar lote | `insert into bronze.log_execucao (lote_id, origem) values (gen_random_uuid(), 'n8n') returning lote_id;` |
 | 3 | **Postgres** – marcas d'água | `select * from silver.vw_ultimo_periodo;` |
 | 4 | **HTTP Request** ×3 | `/api/v3/agregados/{6579,5938,7060}/periodos` |
-| 5 | **Code** | Compara períodos da API × marcas d'água e monta a lista de chamadas novas (URL, endpoint, parâmetros) — IBGE e BCB |
+| 5 | **Code** | Compara períodos da API × marcas d'água e monta a lista de chamadas novas (URL na forma legível do §4.1, endpoint, parâmetros) — IBGE e BCB |
 | 6 | **IF** | Há chamadas? Se não, pula para o nó 9 |
 | 7 | **HTTP Request** (loop) | Executa cada chamada. **Formato da resposta = Texto** (com JSON, o n8n pode quebrar arrays em vários itens; com texto, o payload chega inteiro). Retry ligado (3×) |
 | 8 | **Postgres** – gravar bronze | `insert into bronze.api_respostas (fonte, endpoint, parametros, url, status_http, payload, lote_id) values ($1, $2, $3::jsonb, $4, 200, $5::jsonb, $6::uuid) on conflict (url, payload_hash) do nothing;` — usar **Query Parameters** (nunca concatenar JSON no SQL) |
@@ -659,7 +661,7 @@ radar-expansao/
 │   │   └── sql/
 │   │       ├── migracoes/        # V001__schemas.sql … (versionadas, aplicadas 1 vez por banco)
 │   │       └── repetiveis/       # R10__silver_views.sql … R90__permissoes_app.sql (reaplicadas se mudarem)
-│   ├── ingestao/                 # cliente_ibge.py, cliente_bcb.py, bronze.py, catalogo.py, backfill.py, incremental.py
+│   ├── ingestao/                 # requisicao.py (HTTP com tentativas), cliente_ibge.py, cliente_bcb.py, bronze.py, catalogo.py, backfill.py, incremental.py
 │   ├── transformacao/
 │   │   ├── executar.py
 │   │   └── validacoes.py

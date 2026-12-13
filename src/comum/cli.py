@@ -5,7 +5,7 @@ from collections.abc import Callable
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from src.comum.config import ErroConfiguracao, ocultar_segredos
+from src.comum.config import ErroConfiguracao, ErroRadar, ocultar_segredos
 
 
 def executar_cli(funcao: Callable[[], int | None]) -> int:
@@ -18,6 +18,9 @@ def executar_cli(funcao: Callable[[], int | None]) -> int:
         return funcao() or 0
     except ErroConfiguracao as erro:
         print(f"Erro de configuração: {erro}", file=sys.stderr)
+        return 1
+    except ErroRadar as erro:
+        print(f"Erro: {ocultar_segredos(str(erro))}", file=sys.stderr)
         return 1
     except SQLAlchemyError as erro:
         detalhe = ocultar_segredos(str(getattr(erro, "orig", None) or erro)).strip()

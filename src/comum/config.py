@@ -16,8 +16,12 @@ ALVOS = ("dev", "oficial")
 PARTES_DA_CONEXAO = ("PROJECT_REF", "POOLER_HOST", "DB_PASSWORD")
 
 
-class ErroConfiguracao(Exception):
-    """Configuração ausente ou inválida; a mensagem diz o que corrigir e pode ser mostrada na tela."""
+class ErroRadar(Exception):
+    """Erro previsto do projeto: a mensagem explica o problema e pode ser mostrada na tela."""
+
+
+class ErroConfiguracao(ErroRadar):
+    """Configuração ausente ou inválida; a mensagem diz o que corrigir."""
 
 
 def carregar_env() -> None:
