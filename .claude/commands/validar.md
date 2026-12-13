@@ -5,6 +5,8 @@ argument-hint: "[opcional: rapido | completo]"
 
 Rode os portões de qualidade do projeto (modo: $ARGUMENTS; se vazio, `rapido`) e mostre a saída real, resumida.
 
+Se `ruff`, `pytest` ou `python` não estiverem no PATH (a `.venv` não fica ativa no terminal da IA), use os da `.venv`: `.venv/Scripts/…` no Windows, `.venv/bin/…` no Linux/Mac.
+
 1. `ruff check .` e `ruff format --check .`
 2. `pytest -q`
 3. Se o modo for `completo`, ou se a tarefa mexeu em SQL, ingestão ou transformação:

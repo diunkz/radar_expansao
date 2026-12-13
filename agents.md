@@ -82,8 +82,8 @@
 | `src/pipeline.py` | Orquestra: ingestão → silver → gold → validações | — |
 | `src/app/` | Streamlit (só lê gold) | Imports de `ingestao`/`transformacao` |
 | `n8n/` | Workflow exportado (`.json`) | Credenciais |
-| `tests/` | Testes `pytest` das regras (parse de valores especiais, lotes, notas, penalidade, sinais) | — |
-| `.claude/hooks/` | Hooks do Claude Code (`proteger.py`, `pos_edicao.py`) | Segredos |
+| `tests/` | Testes `pytest` das regras (parse de valores especiais, lotes, notas, penalidade, sinais) e dos hooks (`test_hooks.py`) | — |
+| `.claude/hooks/` | Hooks do Claude Code (`proteger.py`, `pos_edicao.py`) e o launcher `rodar.sh`, que acha o Python | Segredos, caminho da máquina (vai em `RADAR_PYTHON`, no `.claude/settings.local.json`) |
 | `.vscode/` | `settings.json` e `extensions.json` compartilhados | Configuração pessoal |
 
 ## 6. Convenções de nomes
@@ -122,7 +122,7 @@
   - `feat(ingestao): cliente ibge com lote por periodo e fallback por uf`
   - `feat(silver): achata json do ibge e carrega fato_indicador_municipal`
   - `fix(gold): usa populacao do mesmo ano do pib no per capita`
-  - `docs(prompts): registra prompt 006 da camada gold`
+  - `docs(prompts): registra prompt 010 da camada gold`
 - **Commits pequenos e frequentes** (um por passo lógico). Nunca um único "projeto final".
 - Branches: `feat/<etapa>-<assunto>` (ex.: `feat/bronze-cliente-ibge`), PR com revisão de outra pessoa do squad.
 

@@ -22,15 +22,15 @@ Este arquivo é lido automaticamente pelo Claude Code ao abrir o repositório.
 4. Ao final de cada etapa, **sugira `/registrar-prompt`** para documentar o processo em `prompts/`.
 5. Use `/checar-aderencia` antes de abrir PR.
 6. **Revisores (subagentes, só leitura)** ao fim de cada tarefa, conforme a coluna "Revisor" do backlog: `revisor-dados-sql` (SQL, ingestão, silver/gold, n8n), `designer-ux-dataviz` (app, gráficos, textos; segue `docs/DESIGN_APP.md`), `analista-negocio-farma` (ranking, semáforo, pitch). Eles não escrevem código: aplique você o que o humano aprovar.
-7. **Hooks** bloqueiam ler/editar segredos, `push` na main/`--force`, `rm -rf` e escrita destrutiva na bronze. Se um hook bloquear, não tente contornar: explique e pergunte.
+7. **Hooks** bloqueiam ler/editar segredos, `push` na main/`--force`, `rm -rf` e escrita destrutiva na bronze. Se um hook bloquear, não tente contornar: explique e pergunte. Mudou um hook? Rode `pytest tests/test_hooks.py`.
 
 ## Comandos do projeto
 ```bash
 # ambiente
-python -m venv .venv
+python -m venv .venv              # Windows: py -3.14 -m venv .venv
 .venv\Scripts\activate            # Windows (PowerShell: .venv\Scripts\Activate.ps1)
 source .venv/bin/activate         # Linux/Mac
-pip install -r requirements.txt
+pip install -r requirements.txt -r requirements-dev.txt
 
 # banco (idempotente) — alvo vem de SUPABASE_ALVO no .env (dev|oficial); ver docs/AMBIENTES.md
 python -m src.comum.testar_conexao

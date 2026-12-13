@@ -35,15 +35,15 @@ humano revisa o diff ──► commit (agents.md §7) ──► /registrar-promp
 2. **Abrir:** `code .` na raiz. Aceite **"Install recommended extensions"** (Python, Ruff, Claude Code, Mermaid, SQLTools + driver Postgres, Live Share, GitLens).
 3. **Ambiente Python:**
    ```bash
-   python -m venv .venv
+   python -m venv .venv              # Windows: py -3.14 -m venv .venv (`python` pode ser só o atalho da Microsoft Store)
    .venv\Scripts\activate            # Windows (PowerShell: .venv\Scripts\Activate.ps1)
    source .venv/bin/activate         # Linux/Mac
    pip install -r requirements.txt -r requirements-dev.txt
    ```
    No VS Code: *Python: Select Interpreter* → `.venv`.
 4. **Banco:** `cp .env.example .env` e preencha **só o bloco `DEV_`** com o seu projeto (ref, host do *Session pooler* copiado de *Connect*, senha). `SUPABASE_ALVO=dev`. Guia: `docs/AMBIENTES.md`.
-5. **Claude Code:** a extensão **Claude Code** do VS Code já traz o Claude Code; abra pelo ícone dela (ou instale a CLI pelo instalador oficial descrito em code.claude.com/docs e rode `claude` no terminal integrado). Faça login e, na primeira vez, aceite as configurações do projeto (`.claude/settings.json`). Rode `/hooks` para conferir que os 2 hooks do projeto aparecem.
-6. **Teste do harness:** peça "leia o .env". O pedido deve ser **bloqueado**. Depois rode `/tarefa T01`.
+5. **Claude Code:** a extensão **Claude Code** do VS Code já traz o Claude Code; abra pelo ícone dela (ou instale a CLI pelo instalador oficial descrito em code.claude.com/docs e rode `claude` no terminal integrado). Faça login e, na primeira vez, aceite as configurações do projeto (`.claude/settings.json`). Rode `/hooks` para conferir que os 2 hooks do projeto aparecem. Eles acham a `.venv` sozinhos, mesmo desativada. Se o seu Python ficar em outro lugar, crie `.claude/settings.local.json` (fora do Git) com `{"env": {"RADAR_PYTHON": "C:/caminho/python.exe"}}`.
+6. **Teste do harness:** peça "leia o .env". O pedido deve ser **bloqueado**. Confira também com `pytest tests/test_hooks.py`. Depois rode `/tarefa T01`.
 
 ## 4. Codar em dupla
 - **Uma tarefa = uma branch = um PR:** `feat/T07-gold-ranking`. Quem não escreveu revisa o PR (o avaliador olha o histórico).
@@ -57,7 +57,8 @@ humano revisa o diff ──► commit (agents.md §7) ──► /registrar-promp
 |---|---|---|
 | Regras | `CLAUDE.md` → `agents.md` | Convenções, sempre/nunca, definição de pronto |
 | Permissões | `.claude/settings.json` (`deny`/`ask`/`allow`) | Não lê segredos; pede confirmação para tocar o banco oficial; não faz `push --force` |
-| Hook **antes** de usar ferramenta | `.claude/hooks/proteger.py` | Bloqueia ler/editar `.env`/`secrets.toml`, `git push` para `main`, `rm -rf`, editar a bronze com `delete/update/truncate` |
+| Hook **antes** de usar ferramenta | `.claude/hooks/proteger.py` | Bloqueia ler/editar `.env`/`secrets.toml`, `git push` para `main`, `rm -rf`, editar a bronze com `delete/update/truncate`. Vale para **qualquer comando que possa abrir** o `.env` (`grep`, `sed`, `cp`, `python -c`…) e para busca ampla na raiz (`grep -r`, `find … \| xargs`). `ls`, `test -f` e mensagem de commit passam. É barreira contra descuido, não um cofre |
+| Launcher dos hooks | `.claude/hooks/rodar.sh` | Acha um Python que funcione (`RADAR_PYTHON`, `.venv`, `py -3`, `python3`, `python`). Sem nenhum, o `proteger.py` **bloqueia tudo**: crie a `.venv` num terminal fora do Claude Code |
 | Hook **depois** de editar | `.claude/hooks/pos_edicao.py` | `ruff format` + `ruff check --fix` no `.py` editado; avisa a IA se sobrar erro |
 | Comandos | `.claude/commands/` | `/tarefa`, `/validar`, `/checar-aderencia`, `/registrar-prompt` |
 | Revisores | `.claude/agents/` | `analista-negocio-farma`, `revisor-dados-sql`, `designer-ux-dataviz` (só leitura, contexto separado) |
