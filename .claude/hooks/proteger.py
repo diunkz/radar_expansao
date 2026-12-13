@@ -7,7 +7,7 @@ A linha é separada em comandos simples (respeitando aspas) e cada um é conferi
 1. Segredo: citar o .env ou o secrets.toml bloqueia, seja qual for o programa. Só passam os
    comandos que não abrem o arquivo (ls, test, git status, texto de commit, padrão do grep...).
 2. Busca ampla: grep -r, rg -uu, find e Get-ChildItem que chegam ao .env sem citar o nome dele.
-3. git push na main ou com força, rm -rf e escrita destrutiva na bronze.
+3. git push na main ou com força, rm -rf e escrita destrutiva na bronze (também pelo MCP).
 
 É uma barreira contra descuido, não um cofre: um comando montado para esconder o nome passa.
 """
@@ -48,10 +48,15 @@ MOTIVO_RM = "rm -rf bloqueado pelo hook do projeto."
 MOTIVO_REMOVE_ITEM = "Remove-Item -Recurse -Force bloqueado pelo hook do projeto."
 MOTIVO_BRONZE = "A bronze é append-only: nada de delete/update/truncate/drop (agents.md §4)."
 
+# Vale para o terminal (psql) e para o SQL enviado pelo MCP do Supabase.
+ASPAS = r"[\"'`\\]*"
+OUTROS_DA_LISTA = r"(?:[\w.\"'`\\]+\s*,\s*)*"  # truncate silver.x, bronze.y
+TABELA_DA_BRONZE = rf"{ASPAS}(?:bronze{ASPAS}\.|(?:api_respostas|log_execucao)\b)"
 ESCRITA_NA_BRONZE = re.compile(
-    r"\b(?:delete\s+from|update|truncate(?:\s+table)?|drop\s+table(?:\s+if\s+exists)?)\s+(?:only\s+)?"
-    r"[\"'`\\]*bronze[\"'`\\]*\."
-    r"|\bdrop\s+schema\s+(?:if\s+exists\s+)?[\"'`\\]*bronze\b",
+    rf"\b(?:delete\s+from|update)\s+(?:only\s+)?{TABELA_DA_BRONZE}"
+    r"|\b(?:truncate(?:\s+table)?|drop\s+table(?:\s+if\s+exists)?)\s+(?:only\s+)?"
+    rf"{OUTROS_DA_LISTA}{TABELA_DA_BRONZE}"
+    rf"|\bdrop\s+schema\s+(?:if\s+exists\s+)?{OUTROS_DA_LISTA}{ASPAS}bronze\b",
     re.IGNORECASE,
 )
 REMOVE_ITEM = re.compile(
@@ -403,6 +408,8 @@ def motivo_do_bloqueio(evento: dict) -> str | None:
         glob = entrada.get("glob") or ""
         if glob and not glob.startswith("!") and pega_segredo(glob) and alcanca_segredo(caminho or ".", cwd):
             return MOTIVO_BUSCA
+    if ferramenta.startswith("mcp__") and ESCRITA_NA_BRONZE.search(entrada.get("query") or ""):
+        return MOTIVO_BRONZE
     if ferramenta in ("Bash", "PowerShell"):
         return motivo_no_comando(entrada.get("command", ""), cwd, ferramenta == "PowerShell")
     return None

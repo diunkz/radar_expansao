@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -256,6 +257,45 @@ def test_ferramenta_grep_liberada_fora_do_env():
 )
 def test_acao_destrutiva_bloqueada(ferramenta, comando, trecho_do_motivo):
     assert trecho_do_motivo in (motivo(ferramenta, command=comando) or "")
+
+
+@pytest.mark.parametrize(
+    "ferramenta", ["mcp__claude_ai_Supabase__execute_sql", "mcp__supabase__apply_migration"]
+)
+@pytest.mark.parametrize(
+    ("query", "bloqueia"),
+    [
+        ("delete from bronze.api_respostas where id = 1", True),
+        ("DELETE FROM ONLY bronze.api_respostas", True),
+        ('truncate table "bronze"."api_respostas"', True),
+        ("truncate silver.dim_uf, bronze.api_respostas", True),
+        ("select 1;\ndrop table if exists\n  bronze.log_execucao", True),
+        ("drop schema if exists silver, bronze cascade", True),
+        ("set search_path to bronze; truncate api_respostas", True),
+        ("set search_path to bronze; delete from api_respostas", True),
+        ("insert into bronze.api_respostas (fonte) values ('IBGE')", False),
+        ("create table if not exists bronze.api_respostas (id bigint)", False),
+        ("select count(*) from bronze.api_respostas", False),
+        ("delete from silver.fato_indicador_macro where bronze_id = 3", False),
+        ("truncate gold.ranking_expansao; select * from bronze.api_respostas", False),
+        ("drop table if exists gold.teste", False),
+    ],
+)
+def test_mcp_do_supabase_nao_destroi_a_bronze(ferramenta, query, bloqueia):
+    resultado = motivo(ferramenta, project_id="qualquer", query=query)
+    assert ("append-only" in (resultado or "")) is bloqueia
+
+
+def test_settings_passa_o_mcp_do_supabase_pelo_proteger():
+    ganchos = json.loads((RAIZ / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+    for ferramenta in ("execute_sql", "apply_migration"):
+        comandos = [
+            gancho["command"]
+            for grupo in ganchos["PreToolUse"]
+            if re.fullmatch(grupo["matcher"], f"mcp__claude_ai_Supabase__{ferramenta}")
+            for gancho in grupo["hooks"]
+        ]
+        assert len(comandos) == 1 and comandos[0].endswith("proteger.py")
 
 
 def test_remove_item_recursivo_bloqueado():
