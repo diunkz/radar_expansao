@@ -8,14 +8,14 @@ from sqlalchemy.exc import SQLAlchemyError
 from src.comum.config import ErroConfiguracao, ocultar_segredos
 
 
-def executar_cli(funcao: Callable[[], None]) -> int:
-    """Roda o comando e devolve o código de saída: 0 se deu certo, 1 se houve erro conhecido.
+def executar_cli(funcao: Callable[[], int | None]) -> int:
+    """Roda o comando e devolve o código de saída: o da função (None vale 0) ou 1 em erro conhecido.
 
     O erro do banco traz host, usuário e IP; aqui eles são trocados antes de ir para a tela,
     porque essa saída costuma ser colada em prompt, issue ou print.
     """
     try:
-        funcao()
+        return funcao() or 0
     except ErroConfiguracao as erro:
         print(f"Erro de configuração: {erro}", file=sys.stderr)
         return 1
@@ -23,4 +23,3 @@ def executar_cli(funcao: Callable[[], None]) -> int:
         detalhe = ocultar_segredos(str(getattr(erro, "orig", None) or erro)).strip()
         print(f"Erro no banco: {detalhe}", file=sys.stderr)
         return 1
-    return 0

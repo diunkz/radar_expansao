@@ -3,7 +3,7 @@
 from typing import Any
 
 import pandas as pd
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Connection, Engine, create_engine, text
 
 from src.comum.config import ErroConfiguracao, url_banco
 
@@ -20,11 +20,25 @@ def criar_engine(alvo: str) -> Engine:
     )
 
 
-def executar_sql(engine: Engine, sql: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
-    """Executa um comando numa transação (erro desfaz tudo) e devolve as linhas, se houver."""
-    with engine.begin() as conexao:
-        resultado = conexao.execute(text(sql), params or {})
-        return [dict(linha) for linha in resultado.mappings()] if resultado.returns_rows else []
+def executar_sql(
+    onde: Engine | Connection, sql: str, params: dict[str, Any] | None = None
+) -> list[dict[str, Any]]:
+    """Executa um comando com parâmetros e devolve as linhas, se houver.
+
+    Com um Engine, o comando tem transação própria. Com uma Connection aberta por
+    `engine.begin()`, entra na transação de quem chamou, junto com os outros comandos.
+    Para jsonb, use `cast(:nome as jsonb)`: o SQLAlchemy não reconhece `:nome::jsonb`.
+    """
+    if isinstance(onde, Engine):
+        with onde.begin() as conexao:
+            return executar_sql(conexao, sql, params)
+    resultado = onde.execute(text(sql), params or {})
+    return [dict(linha) for linha in resultado.mappings()] if resultado.returns_rows else []
+
+
+def executar_script(conexao: Connection, sql: str) -> None:
+    """Roda um .sql inteiro, com vários comandos, sem interpretar ':' nem '%' do texto."""
+    conexao.exec_driver_sql(sql, execution_options={"no_parameters": True})
 
 
 def ler_df(engine: Engine, sql: str, params: dict[str, Any] | None = None) -> pd.DataFrame:

@@ -240,7 +240,7 @@ create table if not exists silver.fato_indicador_macro (
 | selic_meta | BCB | 432 | — | {} | diaria | brasil | pct_aa |
 | cambio_usd_compra | BCB | 10813 | — | {} | diaria | brasil | brl_por_usd |
 
-**Capitais (seed fixo, 27 códigos validados na API de localidades em 13/12/2026):**
+**Capitais (seed fixo, 27 códigos validados na API de localidades em 13/12/2026).** Ficam na view `silver.vw_capitais (municipio_id)`, criada em `R11__silver_seeds.sql`; a carga da silver usa para preencher `dim_municipio.eh_capital` (regra S1):
 `1100205, 1200401, 1302603, 1400100, 1501402, 1600303, 1721000, 2111300, 2211001, 2304400, 2408102, 2507507, 2611606, 2704302, 2800308, 2927408, 3106200, 3205309, 3304557, 3550308, 4106902, 4205407, 4314902, 5002704, 5103403, 5208707, 5300108`
 
 ### 4.3 Gold — uma tabela por grupo de perguntas
@@ -398,7 +398,7 @@ where b.fonte = 'BCB';
 ### 5.3 Regras (todas idempotentes, via `insert ... on conflict do update`)
 | # | Regra |
 |---|---|
-| S1 | **Dimensões** vêm dos payloads de localidades mais recentes (`distinct on` pelo `ingerido_em desc`). `municipio_nome` = `municipio-nome` do modo nivelado. `uf_id`/`regiao_id` = códigos IBGE. `eh_capital` = código na lista do §4.2 |
+| S1 | **Dimensões** vêm dos payloads de localidades mais recentes (`distinct on` pelo `ingerido_em desc`). `municipio_nome` = `municipio-nome` do modo nivelado. `uf_id`/`regiao_id` = códigos IBGE. `eh_capital` = código em `silver.vw_capitais` (§4.2) |
 | S2 | `dim_calendario` = `generate_series('2001-01-01', '2027-12-31', '1 day')` (estender quando necessário) |
 | S3 | **Valores ausentes**: qualquer texto que não case com `^-?\d+(\.\d+)?$` vira `NULL`. **Exceção:** na tabela 9514, `-` significa zero (ninguém na faixa de idade) e vira `0` (já feito nas views; prova em `notebooks/01_exploracao_apis.ipynb` §3.4) |
 | S4 | **Tipos**: `municipio_id` = `int` (7 dígitos); valores = `numeric`; períodos IBGE anuais = `smallint`; mensais `AAAAMM` → `to_date(periodo,'YYYYMM')`; datas BCB `dd/MM/aaaa` → `date` |
@@ -411,7 +411,7 @@ where b.fonte = 'BCB';
 
 ## 6. Regras de transformação — silver → gold (`gold.fn_carregar_gold()`)
 
-Executa em **uma transação**: `truncate` + `insert` das 5 tabelas gold (volume pequeno → recarga completa é mais simples e segura).
+Executa em **uma transação**: `truncate` + `insert` de 4 tabelas gold (volume pequeno → recarga completa é mais simples e segura). A `metodologia_ranking` é carga fixa do `R12__gold_seeds.sql` (§6.3) e a função **nunca** a trunca: o `migrar` só a repõe quando o arquivo muda.
 
 ### 6.1 `gold.indicadores_municipio`
 | Coluna | Regra |
@@ -610,7 +610,7 @@ Regras do app:
 
 Permissões do usuário do app:
 ```sql
-create role app_leitura login password '<definir no Supabase, nunca no Git>';
+create role app_leitura login;   -- sem senha: definida à mão em cada projeto (docs/AMBIENTES.md §3, passo 4)
 grant usage on schema gold to app_leitura;
 grant select on all tables in schema gold to app_leitura;
 alter default privileges in schema gold grant select on tables to app_leitura;
