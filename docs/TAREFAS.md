@@ -10,7 +10,7 @@
 | T01 | D2 | Esqueleto + config por alvo + conexão | §13, `docs/AMBIENTES.md` §1 | — | `python -m src.comum.testar_conexao` mostra `ALVO: dev` e a versão do Postgres; com bloco `OFICIAL_` vazio e `--alvo oficial`, erro claro; `pytest` testa `url_banco` (senha com `@` e `#` é codificada) | dados-sql | ⬜ |
 | T02 | D2 | Migrations V001–V004 + R11/R12/R90 + `migrar.py` | §4, `AMBIENTES.md` §2 | T01 | 2ª execução de `migrar` não aplica nada; `--status` limpo; editar uma `V` aplicada → erro de checksum; Q5 passa (pesos e penalidade v1.2) | dados-sql | ⬜ |
 | T03 | D2 | Cliente IBGE + gravação na bronze | §3.1, §3.3, §4.1 | T02 | 6579/2026, 5938/2023 e 4714/2022 na bronze; rodar de novo = 0 linhas novas; teste do fallback por UF com mock | dados-sql | ⬜ |
-| T04 | D2 | Notebook de exploração das APIs (Etapa 2) | §3, `REFERENCIA_APIS.md` | T03 | Notebook mostra estrutura do JSON, valores especiais (`...`, `-`), 4714 (vars 93/6318/614) e o HTTP 500 do `all × N6[all]` | — | ⬜ |
+| T04 | D2 | Notebook de exploração das APIs (Etapa 2) | §3, `REFERENCIA_APIS.md` | — | Notebook mostra estrutura do JSON, valores especiais (`...`, `-`), 4714 (vars 93/6318/614) e o HTTP 500 do `all × N6[all]` | — | ✅ `c74afb5` |
 | T05 | D3 | Cliente BCB + backfill completo | §3.2, §3 | T03 | Backfill sem erro; contagem por fonte/agregado/série; rodar de novo não duplica | dados-sql | ⬜ |
 | T06 | D3 | Silver: views + `fn_carregar_silver` | §4.2, §5 | T05 | Q1, Q2, Q3, Q8, Q10 ✅; 3 municípios de exemplo com todos os indicadores | dados-sql | ⬜ |
 | T07 | D4 | Gold: indicadores, ranking (penalidade), macro, momento | §4.3, §6 | T06 | Q1–Q15 ✅; Top 10 com `nota_base`, alerta e `nota_final`; robustez e efeito da penalidade impressos | dados-sql | ⬜ |
@@ -29,9 +29,10 @@
 ## Grafo de dependências
 ```
 T01 → T02 → T03 → T05 → T06 → T07 → T08
-              │                  ├→ T09 → T11(D5) → T12 → T17 → T18
-              └→ T04             ├→ T10
+                                 ├→ T09 → T11(D5) → T12 → T17 → T18
+                                 ├→ T10
 T02 → T11(D2)                    └→ T14 → T15, T16 → T17
 T13 (independente, dados fictícios) → T14
+T04 (independente, só consulta as APIs) ✅
 ```
-**Paralelo sugerido para a dupla:** Pessoa A: T01 → T02 → T03 → T05 → T06 → T07. Pessoa B: T11 (D2) → T13 → T04 → T10 (assim que T07 sair) → T14…
+**Paralelo sugerido para a dupla:** Pessoa A: T01 → T02 → T03 → T05 → T06 → T07. Pessoa B: T11 (D2) → T13 → T10 (assim que T07 sair) → T14…
