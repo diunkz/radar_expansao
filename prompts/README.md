@@ -18,7 +18,7 @@ Exigência do desafio: salvar os **principais prompts de cada etapa**, com **o p
 | 004 | 1 – Planejamento | VS Code + Claude Code: SDD leve, harness (hooks, comandos, revisores) e direção de design | Claude (Projeto) | `004_planejamento_harness_vscode.md` |
 | 005 | 2 – Exploração | Notebook de exploração das APIs do IBGE e do BCB + tabela confirmado × spec | Claude Code | `005_exploracao_apis.md` |
 | 006 | 1 – Planejamento | Repositório Git, contexto em `docs/`, `.venv`, launcher e testes dos hooks | Claude Code | `006_planejamento_repositorio_hooks.md` |
-| 007 | 3 – Bronze | DDL + cliente IBGE com lotes e retry | | |
+| 007 | 3 – Bronze | Conexão por alvo, DDL das três camadas e cliente IBGE (T01 a T03) | Claude Code | `007_bronze_conexao_ddl_cliente_ibge.md` |
 | 008 | 3 – Bronze | Cliente BCB + backfill | | |
 | 009 | 4 – Silver | Views de achatamento + fn_carregar_silver | | |
 | 010 | 5 – Gold | fn_carregar_gold + ranking + validações | | |
