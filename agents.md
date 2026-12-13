@@ -45,7 +45,7 @@
 
 ## 4. A IA NUNCA deve
 
-- ❌ Apagar, truncar, atualizar ou "limpar" dados do schema **`bronze`** (só `insert`).
+- ❌ Apagar, truncar, atualizar ou "limpar" dados do schema **`bronze`** (só `insert`). Única exceção: `update` em `bronze.log_execucao` para fechar o lote (spec §4.1); em `api_respostas`, nunca.
 - ❌ Transformar dados na ingestão (renomear chaves, converter tipos, filtrar) — isso é papel da silver.
 - ❌ Colocar **chaves, senhas, URLs de banco com senha ou tokens** em código, notebooks, prompts, README ou commits. Também não deve ler o `.env`.
 - ❌ Usar a chave `service_role` do Supabase no app; o app usa o usuário **`app_leitura`** (só `SELECT` na gold).
