@@ -1,4 +1,4 @@
--- Metodologia do ranking v1.2 (prd.md §5, spec §6.3): pesos, filtros e penalidade de diluição.
+-- Metodologia do ranking v1.3 (prd.md §5, spec §6.3): pesos, filtros, penalidade de diluição e avisos.
 -- Mudou peso, filtro ou fator? Primeiro prd.md e spec.md, depois aqui, com versao nova.
 
 with pesos (perfil, item_id, peso) as (
@@ -27,9 +27,9 @@ itens (item_id, item_tipo, descricao, indicador_fonte, valor_min, valor_max, fat
     ('envelhecimento', 'criterio', 'Parcela da população com 60 anos ou mais (Censo 2022)',
      'IBGE 9514 var 93 + IBGE 4714 var 93', null, null, null, 'PN-04',
      'Idosos concentram o uso contínuo de medicamentos: compra frequente e fidelidade.'),
-    ('renda', 'criterio', 'PIB por habitante no ano de PIB mais recente',
-     'IBGE 5938 var 37 + população do mesmo ano', null, null, null, 'PN-06',
-     'Sustenta o ticket médio e o mix de higiene e beleza. É aproximação: PIB por habitante não é renda das famílias.'),
+    ('renda', 'criterio', 'Renda mensal por pessoa das famílias, em média (Censo 2022)',
+     'IBGE 10295 var 13431', null, null, null, 'PN-06',
+     'Sustenta o ticket médio e o mix de higiene e beleza. O PIB por habitante não serve aqui: petróleo e mineração o inflam sem passar pelo bolso do morador. Dado de 2022; a média esconde desigualdade.'),
     ('densidade', 'criterio', 'Habitantes por km² (população atual sobre a área do Censo 2022)',
      'IBGE 6579 var 9324 + IBGE 4714 var 6318', null, null, null, 'PN-05',
      'Mais gente morando perto da loja significa mais cupons por dia.'),
@@ -38,16 +38,22 @@ itens (item_id, item_tipo, descricao, indicador_fonte, valor_min, valor_max, fat
      'Tamanho do mercado, dentro da faixa de cidades médias.'),
     ('filtro_populacao', 'filtro', 'Cidade média: população dentro da faixa',
      'IBGE 6579 var 9324', 50000, 500000, null, 'PN-03',
-     'Sustenta uma loja de rede sem a saturação das metrópoles. Abaixo do mínimo, usinas e mineração distorcem o PIB por habitante.'),
+     'Sustenta uma loja de rede sem a saturação das metrópoles. Abaixo do mínimo, uma usina ou mina sozinha distorce o crescimento do PIB.'),
     ('filtro_capital', 'filtro', 'Capitais ficam fora',
      'IBGE localidades', null, null, null, 'PN-03',
-     'O cliente quer sair da capital, onde o mercado saturado vira disputa de soma zero.'),
+     'O cliente quer sair da capital, onde o mercado é saturado e loja nova só cresce tirando cliente da concorrente.'),
+    ('filtro_regiao_cliente', 'filtro', 'Ficam fora as cidades da região onde o cliente já tem lojas',
+     'IBGE localidades (regiões metropolitanas)', null, null, null, 'PN-03',
+     'O plano é crescer fora da região atual. Uma loja perto das que já existem poderia dividir o mesmo cliente.'),
     ('filtro_dados', 'filtro', 'Os 5 critérios precisam ter dado',
      'IBGE', null, null, null, 'PN-11',
      'Sem dado, sem nota. Falta de dado só para o alerta de diluição não tira a cidade do ranking.'),
     ('penalidade_diluicao', 'ajuste', 'Desconto na nota quando a população cresce mais rápido que a economia',
      'IBGE 5938 var 37 + IBGE 7060 var 63 + crescimento da população', null, null, 0.10, 'PN-02',
-     'A renda por habitante está diluindo. Sem o desconto, o critério de maior peso premiaria essa cidade.')
+     'A economia por habitante está encolhendo. Sem o desconto, o critério de maior peso premiaria essa cidade.'),
+    ('aviso_pib_atipico', 'aviso', 'Aviso quando o PIB por habitante é muito maior que o da cidade típica do estado (limite em número de vezes)',
+     'IBGE 5938 var 37 + população do mesmo ano', null, 3, null, 'PN-02',
+     'Um PIB tão acima do normal pode vir de poucas atividades grandes, como petróleo, mineração ou porto. O alerta de diluição fica pouco confiável. Não muda a nota.')
 ),
 perfis (perfil, nota_do_perfil) as (
   values
@@ -56,13 +62,15 @@ perfis (perfil, nota_do_perfil) as (
     ('premium',      'Perfil de comparação: rede premium, em que a renda pesa mais. ')
 )
 insert into gold.metodologia_ranking
-  (perfil, item_id, item_tipo, descricao, indicador_fonte, peso, valor_min, valor_max, fator, principio,
-   justificativa, versao)
+  (perfil, item_id, item_tipo, descricao, indicador_fonte, peso, valor_min, valor_max, valor_texto, fator,
+   principio, justificativa, versao)
 select
   perfis.perfil, itens.item_id, itens.item_tipo, itens.descricao, itens.indicador_fonte, pesos.peso,
-  itens.valor_min, itens.valor_max, itens.fator, itens.principio,
+  itens.valor_min, itens.valor_max,
+  case itens.item_id when 'filtro_regiao_cliente' then 'Região Metropolitana de São Paulo' end,
+  itens.fator, itens.principio,
   case when itens.item_tipo = 'criterio' then perfis.nota_do_perfil else '' end || itens.justificativa,
-  'v1.2'
+  'v1.3'
 from perfis
 cross join itens
 left join pesos on pesos.perfil = perfis.perfil and pesos.item_id = itens.item_id
@@ -73,6 +81,7 @@ on conflict (perfil, item_id) do update set
   peso            = excluded.peso,
   valor_min       = excluded.valor_min,
   valor_max       = excluded.valor_max,
+  valor_texto     = excluded.valor_texto,
   fator           = excluded.fator,
   principio       = excluded.principio,
   justificativa   = excluded.justificativa,

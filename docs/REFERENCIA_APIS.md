@@ -58,6 +58,8 @@ GET https://servicodados.ibge.gov.br/api/v3/agregados/{agregado}/periodos/{perio
 | ➕ | População residente, **área e densidade** – Censo 2022 (usada no projeto desde a v1.1) | **4714** | **93** (Pessoas) · **6318** (Área, km²) · **614** (Densidade, hab/km²) | — | 2022 | N1, N2, N3, N6 |
 | (alternativa) | População residente – Censo 2022 (só população) | 4709 | 93 (Pessoas) | — | 2022 | N1, N2, N3, N6 |
 | ➕ | População por idade – Censo 2022 (para % 60+) | **9514** | **93** (Pessoas) | `2[6794]` Sexo=Total · `286[113635]` Forma decl.=Total · `287[...]` Idade (abaixo) | 2022 | N1, N2, N3, N6 |
+| ➕ | Renda domiciliar mensal por pessoa, média – Censo 2022 (critério Poder de compra desde a v1.3) | **10295** | **13431** (Reais) · mediana: 13534 (não usada) | `2[6794]` Sexo=Total · `86[95251]` Cor=Total · `58[95253]` Idade=Total | 2022 | N1, N2, N3, N6 |
+| (não usada) | PIB por setor: valor adicionado total, indústria, serviços privados, administração pública, agro | 5938 | 498 · 517 · 6575 · 525 · 513 (Mil Reais) | — | **até 2021**: 2022 e 2023 vêm como `...` | N1, N2, N3, N6 |
 | ➕ (opcional) | Índice de envelhecimento / Idade mediana – Censo 2022 | **9515** | **10612** / **10613** | — | 2022 | N1, N2, N3, N6 |
 
 Outras categorias úteis da classificação 315 do IPCA: `7660` = "6.Saúde e cuidados pessoais", `7661` = "61.Produtos farmacêuticos e óticos". Variáveis do 7060: `63` mensal, `69` acumulada no ano, `2265` acumulada 12 meses, `66` peso mensal.
@@ -91,6 +93,12 @@ https://servicodados.ibge.gov.br/api/v3/agregados/4714/periodos/2022/variaveis/9
 # Censo 2022 — população por idade (60+) de uma UF (ex.: SP=35). Fazer 1 chamada por UF.
 https://servicodados.ibge.gov.br/api/v3/agregados/9514/periodos/2022/variaveis/93?localidades=N6[N3[35]]&classificacao=2[6794]|286[113635]|287[100362,93095,93096,93097,93098,49108,49109,60040,60041,6653]
 
+# Censo 2022 — renda domiciliar mensal por pessoa, média (5.570 séries, todas com valor)
+https://servicodados.ibge.gov.br/api/v3/agregados/10295/periodos/2022/variaveis/13431?localidades=N6[all]&classificacao=2[6794]|86[95251]|58[95253]
+
+# Regiões metropolitanas e seus municípios (90 regiões, ≈92 KB)
+https://servicodados.ibge.gov.br/api/v1/localidades/regioes-metropolitanas
+
 # IPCA geral + Produtos farmacêuticos, mensal + 12m, um mês
 https://servicodados.ibge.gov.br/api/v3/agregados/7060/periodos/202611/variaveis/63|2265?localidades=N1[all]&classificacao=315[7169,7662]
 
@@ -113,6 +121,9 @@ https://servicodados.ibge.gov.br/api/v3/agregados/7060/periodos
 | 7b | **`-` na 9514 é zero**, não dado ausente | SP, Censo 2022: 219 valores `-` nas 9 faixas 60+ (206 em "100 anos ou mais", 12 em "95 a 99", 1 em "90 a 94"). Nos 645 municípios, a soma de todas as faixas de idade com `-` = 0 é igual ao Total publicado (só SP foi testado; `notebooks/01_exploracao_apis.ipynb` §3.4) | Na 9514, `-` → **0**; nas demais tabelas, `-` → NULL (`spec.md` §5.3, S3). `...` (não disponível) e `X` (omitido para não identificar o informante) continuam NULL |
 | 8 | Tudo vem como **texto** | `"0.14"`, `"22787"` | Cast para `numeric` só na silver |
 | 9 | PIB em **mil reais** | Variável 37, unidade "Mil Reais" | PIB per capita em R$ = `pib_mil_reais * 1000 / populacao` |
+| 9b | **PIB per capita não é renda** | Maricá-RJ: PIB de R$ 656 mil por pessoa ao ano (2023) e renda de R$ 1.708 por pessoa ao mês (Censo 2022) | Renda = tabela 10295; PIB só no alerta, no aviso "PIB atípico" e na P5 |
+| 9c | **PIB por setor parou em 2021** | 5938, variáveis 498, 517, 525, 513 e 6575: HTTP 200, mas todos os 5.570 valores de 2022 e 2023 são `...` | Não usar para o ano mais recente; HTTP 200 não garante que há dado |
+| 9d | **Regiões metropolitanas repetem município** e se sobrepõem | Na de São Paulo (`04901`), a capital aparece 5 vezes (43 itens, 39 municípios); 39 municípios do país estão em 2 regiões | `distinct` por município; guardar uma lista de regiões, não uma só |
 | 10 | IPCA sem `classificacao` | Retorna o **Índice geral (7169)** por padrão | Sempre explicitar `classificacao=315[7169,7662]` para ficar auditável |
 | 11 | IPCA da tabela 7060 **começa em 2020-01** | Períodos 202001 → 202611 | Histórico macro do projeto começa em **jan/2020** (alinhar Selic e câmbio) |
 
@@ -153,15 +164,16 @@ Resposta: `[{"data":"11/12/2026","valor":"5.7401"}, ...]` → **data `dd/MM/aaaa
 
 ---
 
-## 4. Plano de chamadas (backfill) — 96 respostas em 13/12/2026 (+1 por período novo) e 5 consultas a `/periodos`
+## 4. Plano de chamadas (backfill) — 98 respostas em 13/12/2026 (+1 por período novo) e 6 consultas a `/periodos`
 
 | Bloco | Chamadas | Lote | Volume aprox. |
 |---|---|---|---|
-| Localidades (regiões, UFs, municípios nivelado) | 3 | — | < 2 MB |
+| Localidades (regiões, UFs, municípios nivelado, regiões metropolitanas) | 4 | — | < 2 MB |
 | 6579 população estimada | 22 | 1 por período, `N6[all]` | ≈ 15 MB |
 | 5938 PIB | 22 | 1 por período, `N6[all]` | ≈ 15 MB |
 | 4714 Censo 2022 (população, área, densidade) | 1 | `N6[all]` | ≈ 2 MB |
 | 9514 Censo 2022 por idade | 27 | 1 por UF | ≈ 5 MB |
+| 10295 Censo 2022, renda por pessoa | 1 | `N6[all]` | ≈ 1 MB |
 | 7060 IPCA geral + farma (63 \| 2265) | 7 | 1 por ano (2020–2026) | < 1 MB |
 | BCB 432 e 10813 | 14 | 1 por ano-calendário (2020–2026), cada série | < 1 MB |
 
@@ -171,5 +183,5 @@ Boas práticas de chamada: `timeout=60`, até 3 tentativas com espera exponencia
 
 ## 5. Lacunas conhecidas (fora do escopo, viram "próximos passos")
 - **Concorrência** (número de farmácias por município) não existe nas duas APIs → fontes futuras: CNPJ da Receita (CNAE 4771-7/01), cadastros da ANVISA/CNES.
-- **Renda domiciliar** municipal: usamos PIB per capita como proxy (limitação documentada).
+- **Renda das famílias mais nova que 2022** por município: no IBGE, só o Censo mede.
 - **Cobertura de planos de saúde** por município (ANS dados abertos) — bom preditor para farmácia, fora das duas fontes obrigatórias.

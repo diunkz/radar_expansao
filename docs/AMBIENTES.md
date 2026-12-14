@@ -62,11 +62,12 @@ src/banco/
     │   ├── V002__bronze.sql
     │   ├── V003__silver_tabelas.sql
     │   ├── V004__gold_tabelas.sql
+    │   ├── V005__renda_das_familias_e_regiao_do_cliente.sql
     │   └── V00N__<mudanca>.sql   # mudança de tabela = arquivo NOVO, nunca editar um antigo
     └── repetiveis/               # REPETÍVEIS: reaplicadas sempre que o conteúdo muda
         ├── R10__silver_views.sql
         ├── R11__silver_seeds.sql         # dim_indicador, calendário, capitais (upsert)
-        ├── R12__gold_seeds.sql           # metodologia_ranking v1.2 (upsert)
+        ├── R12__gold_seeds.sql           # metodologia_ranking v1.3 (upsert)
         ├── R20__fn_carregar_silver.sql
         ├── R30__fn_carregar_gold.sql
         └── R90__permissoes_app.sql       # grants do app_leitura (sem senha)
@@ -86,6 +87,7 @@ src/banco/
 ```bash
 python -m src.banco.migrar --alvo dev --status          # o que já foi aplicado e o que falta
 python -m src.banco.migrar --alvo dev                   # aplica no dev
+python -m src.transformacao.executar --alvo dev         # logo depois: recalcula a gold com a metodologia nova
 python -m src.banco.migrar --alvo oficial --confirmar-oficial
 ```
 `migrar.py`, `pipeline.py` e `validacoes.py` sempre imprimem no início: `ALVO: oficial (ref ab…yz)`. No oficial, comandos que **escrevem** exigem `--confirmar-oficial`.

@@ -81,7 +81,7 @@ Cada pergunta aponta para a tabela gold que a responde (rastreio no `spec.md` §
 | P5 | Quais cidades médias têm **PIB per capita acima da média do próprio estado**? | `indicadores_municipio` | Município |
 | P6 | Qual **região** concentra mais municípios no Top 50? | `ranking_expansao` | Ranking (resumo) |
 | P7 | **Por que** um município ficou nessa posição? (nota de cada critério) | `ranking_expansao` + `metodologia_ranking` | Município / Como calculamos |
-| P8 | Onde a **população cresce mais rápido que a economia** (renda por habitante diluindo)? | `indicadores_municipio` | Ranking (alerta) / Município |
+| P8 | Onde a **população cresce mais rápido que a economia** (economia por habitante encolhendo)? | `indicadores_municipio` | Ranking (alerta) / Município |
 | P9 | O ranking muda se o cliente fosse uma farmácia **premium** (renda pesando mais)? | `ranking_expansao` (notas por critério) | Simulador de pesos |
 | P10 | A **Selic** subiu ou caiu nos últimos 12 meses? Financiar a abertura ficou mais caro? | `contexto_macro` | Cenário econômico |
 | P11 | A **inflação** (geral e de **produtos farmacêuticos**) está acelerando ou desacelerando? Os custos estão subindo mais rápido que o preço do remédio? | `contexto_macro` | Cenário econômico |
@@ -95,7 +95,7 @@ Cada pergunta aponta para a tabela gold que a responde (rastreio no `spec.md` §
 |---|---|---|
 | Faixa de população (estimativa mais recente) | **50 mil a 500 mil habitantes** **[DECIDIR]** | "Cidade média": sustenta uma loja de rede sem a saturação das metrópoles. Abaixo de 50 mil, uma usina ou mina sozinha distorce o crescimento do PIB, que decide o alerta de diluição |
 | Capitais | **Excluídas** (27 códigos IBGE validados na API) | O cliente quer **sair da capital**; mercado saturado = disputa de soma zero |
-| Região onde o cliente já atua — ✅ decidido em 13/12 | Os 39 municípios da **Região Metropolitana de São Paulo** ficam **excluídos** (lista do IBGE, API de localidades) | A Vitalis já tem lojas lá (§1). O plano de 2027 é **sair** dessa região, e uma loja nova perto das atuais dividiria o mesmo cliente |
+| Região onde o cliente já atua — ✅ decidido em 13/12 | Os 39 municípios da **Região Metropolitana de São Paulo** ficam **excluídos** (lista do IBGE, API de localidades) | A Vitalis já tem lojas lá (§1). O plano de 2027 é **sair** dessa região, e uma loja nova perto das atuais poderia dividir o mesmo cliente |
 | Dados completos | Os 5 critérios precisam existir | Sem dado, sem nota (ex.: município criado depois do Censo 2022). Falta de dado para o **alerta** de diluição não tira a cidade do ranking: ela só não recebe desconto e o app avisa "sem dado para o alerta" |
 
 Municípios inelegíveis **continuam na tabela** com o primeiro motivo que valer, nesta ordem: `capital`, `regiao_atual_do_cliente`, `fora_da_faixa`, `dados_insuficientes`. A região do cliente fica em `gold.metodologia_ranking` (item `filtro_regiao_cliente`): para outro cliente, basta trocar o nome.
@@ -110,7 +110,7 @@ Municípios inelegíveis **continuam na tabela** com o primeiro motivo que valer
 | **Escala** | População estimada mais recente | **15%** | maior = melhor | Tamanho do mercado, dentro da faixa de cidades médias |
 | **Total** | | **100%** | | |
 
-**Por que renda das famílias, e não PIB per capita — ✅ decidido em 13/12 (T08).** O PIB mede o que a cidade produz, não o que o morador recebe. Petróleo, mineração, refinaria e centro de distribuição inflam o PIB sem passar pelo bolso de quem compra remédio. Exemplo: Maricá-RJ tem PIB de R$ 656 mil por pessoa ao ano, mas as famílias vivem com R$ 1.708 por pessoa ao mês, perto da média do Brasil (R$ 1.638). Com o PIB, ela era a 1ª do ranking. Outras saídas testadas:
+**Por que renda das famílias, e não PIB per capita — ✅ decidido em 13/12 (T08).** O PIB mede o que a cidade produz, não o que o morador recebe. Petróleo, mineração, refinaria e centro de distribuição inflam o PIB sem passar pelo bolso de quem compra remédio. Exemplo: Maricá-RJ tem PIB de R$ 656 mil por pessoa ao ano (PIB de 2023), mas as famílias vivem com R$ 1.708 por pessoa ao mês, perto da média do Brasil, R$ 1.638 (Censo 2022). Com o PIB, ela era a 1ª do ranking. Outras saídas testadas:
 - **Limitar o PIB per capita no percentil 90:** quase não muda nada (Maricá em 2º). É o **plano B**, com o mesmo aviso da §5.3.1, se a tabela do Censo sair do ar ou não couber no prazo.
 - **PIB sem a indústria:** não resolve, porque parte do petróleo aparece como serviço, e o IBGE só publicou esse detalhe até 2021.
 - **Excluir cidades com PIB per capita acima de 3 vezes a mediana do estado:** corte arbitrário, que tiraria 43 cidades por um indicador só (PN-01).
@@ -119,7 +119,7 @@ O PIB continua no projeto: no alerta de diluição (§5.3), no aviso de PIB atí
 
 ### 5.3 Alerta e penalidade de diluição — ✅ decidido em 13/12: **aparece na tela e reduz a nota**
 - **Crescimento real do PIB** = crescimento anual composto do PIB nos últimos 4 anos disponíveis (hoje 2019 → 2023), **descontada a inflação** (IPCA acumulado no período).
-- **Alerta** quando a **população cresce mais rápido que o PIB real** → a renda por habitante está sendo diluída. É a história que abre o Datacast: *"a cidade estava enchendo de gente, sim, mas de pessoas que simplesmente não tinham o poder de compra para sustentar o ticket médio daquela loja"* (00:47–01:08).
+- **Alerta** quando a **população cresce mais rápido que o PIB real** → a economia por habitante está encolhendo: é o sinal que usamos para a diluição de renda. É a história que abre o Datacast: *"a cidade estava enchendo de gente, sim, mas de pessoas que simplesmente não tinham o poder de compra para sustentar o ticket médio daquela loja"* (00:47–01:08).
 - **Penalidade:** cidade com alerta tem a **nota final multiplicada por 0,90** (desconto de 10%). Sem alerta, ou sem dado para calcular o alerta, a nota fica como está.
 - **Por que penalizar, e não só avisar:** o critério de maior peso (crescimento, 30%) premia exatamente a cidade que cresce em gente. Sem desconto, o ranking repetiria o erro da história do Datacast e colocaria no topo a cidade que dilui renda.
 - **Por que 10%, fixo:**
@@ -128,13 +128,13 @@ O PIB continua no projeto: no alerta de diluição (§5.3), no aviso de PIB atí
   3. É pequeno o bastante para não eliminar uma cidade boa por ruído do indicador (janelas diferentes de população e PIB, PIB de cidades do agro que oscila com o preço das commodities).
   4. Multiplicar, e não subtrair pontos, mantém a escala 0–100 e afeta mais quem tem nota alta, que é onde a decisão acontece.
 - **Calibração:** o valor (0,10) fica em `gold.metodologia_ranking` (item `penalidade_diluicao`), não no código. Na revisão do ranking (D4), o squad confere quantas cidades a penalidade troca no Top 10. Se trocar **mais de 3**, revisar o valor e registrar a decisão.
-- **No app:** ⚠️ ao lado da cidade, frase "por quê" com os dois crescimentos (ex.: *"população +1,8% a.a., economia +0,6% a.a. real: renda por habitante diluindo, nota −10%"*) e, no simulador, um botão para ver o ranking **com e sem** a penalidade.
+- **No app:** ⚠️ ao lado da cidade, frase "por quê" com os dois crescimentos (ex.: *"população +1,8% a.a., economia +0,6% a.a. real: a economia por habitante está encolhendo, nota −10%"*) e, no simulador, um botão para ver o ranking **com e sem** a penalidade.
 
 #### 5.3.1 Aviso "PIB atípico" — ✅ decidido em 13/12: **aparece na tela e não muda a nota**
 - **Quando aparece:** PIB per capita acima de **3 vezes a mediana** dos municípios do mesmo estado.
 - **Por que existe:** o alerta de diluição compara população com PIB. Onde o PIB é puxado por petróleo, mineração ou porto, ele cresce sem que a renda das famílias cresça, e o alerta pode não acender. A ausência do ⚠️ de diluição nessas cidades **não é garantia**.
 - **Por que não desconta nota:** é um aviso sobre a qualidade do dado, não um defeito da cidade.
-- **No app:** ℹ️ ao lado da cidade, com a frase *"PIB atípico: a economia desta cidade é puxada por poucas atividades grandes. O alerta de diluição é pouco confiável aqui; confira antes de decidir."*
+- **No app:** ℹ️ ao lado da cidade, com a frase *"PIB atípico: o PIB por habitante passa de 3 vezes o da cidade típica do estado, o que pode vir de poucas atividades grandes. O alerta de diluição é pouco confiável aqui; confira antes de decidir."*
 - O limite (3) fica em `gold.metodologia_ranking` (item `aviso_pib_atipico`).
 
 ### 5.4 Como a nota é calculada (explicação para o cliente)
@@ -153,7 +153,8 @@ O PIB continua no projeto: no alerta de diluição (§5.3), no aviso de PIB atí
 | Premium (renda) | 20 | 15 | 40 | 10 | 15 | Responde P9 |
 
 - A penalidade de diluição vale **nos três perfis** (o risco de diluição não depende do tipo de farmácia).
-- **Teste de robustez**: se **7 ou mais** cidades do Top 10 oficial continuarem no Top 10 com pesos iguais, o ranking é **estável**; se não, explicamos a sensibilidade no app, dizendo quais cidades mudam. Os pesos **não** são ajustados para o teste passar. O mesmo teste é feito **sem a penalidade**, para mostrar o efeito dela.
+- **Teste de robustez**: se **7 ou mais** cidades do Top 10 oficial continuarem no Top 10 com pesos iguais, o ranking é **estável**; se não, explicamos a sensibilidade no app, dizendo quais cidades mudam e por quê. Os pesos **não** são ajustados para o teste passar. O mesmo teste é feito **sem a penalidade**, para mostrar o efeito dela.
+  Resultado na v1.3 (13/12, banco dev): ficam **6 de 10**, entre elas as 5 primeiras. Itapema, Chapecó, Palhoça e Brusque saem porque dependem mais do crescimento. Pela regra, o ranking é **sensível aos pesos**, e o app diz isso. Sem a penalidade, ficam 8 de 10.
 - **Simulador** no app: o diretor escolhe um perfil, ajusta os pesos, liga ou desliga a penalidade e vê o ranking mudar na hora. A ideia vem do Datacast: o Radar não dá só a resposta pronta, dá a ferramenta para a empresa achar o caminho dela (paráfrase de 17:11–17:37). Segue a frase do áudio "o algoritmo tem que ser calibrado de forma específica para cada cliente" (07:48–08:13).
 
 ### 5.6 Semáforo de momento (fator quando)

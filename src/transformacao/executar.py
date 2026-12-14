@@ -22,6 +22,8 @@ TOP_10 = """
 select posicao_nacional, municipio_nome || '-' || uf_sigla as cidade, round(nota_base, 1) as nota_base,
        case when alerta_diluicao then 'sim'
             when alerta_diluicao is null then 'sem dado' else '' end as alerta,
+       case when pib_atipico then 'PIB atípico'
+            when pib_atipico is null then 'PIB sem dado' else '' end as aviso,
        nota_final, posicao_sem_penalidade, posicao_pesos_iguais
 from gold.ranking_expansao
 where posicao_nacional <= 10
@@ -83,6 +85,7 @@ def mostrar_resultado(engine: Engine) -> None:
         print(
             f"  {x['posicao_nacional']:>2}º {x['cidade']:<28}{x['nota_base']:>6}{x['alerta']:>10}"
             f"{x['nota_final']:>7}{x['posicao_sem_penalidade']:>13}º{x['posicao_pesos_iguais']:>13}º"
+            f"  {x['aviso']}"
         )
     estabilidade = db.executar_sql(engine, ESTABILIDADE)[0]
     iguais = estabilidade["com_pesos_iguais"]

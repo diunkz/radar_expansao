@@ -143,6 +143,15 @@ def test_pesos_e_penalidade_iguais_aos_do_prd():
     assert re.search(r"50000, 500000, null", sql)
 
 
+def test_regiao_do_cliente_e_aviso_iguais_aos_do_prd():
+    prd = (RAIZ / "prd.md").read_text(encoding="utf-8")
+    sql = sql_de("R12__gold_seeds.sql")
+    regiao = re.search(r"'filtro_regiao_cliente' then '([^']+)'", sql)[1]
+    assert f"**{regiao}** ficam **excluídos**" in prd
+    limite = re.search(r"\('aviso_pib_atipico'.*?null, (\d+), null, 'PN-02'", sql, re.DOTALL)[1]
+    assert f"acima de **{limite} vezes a mediana**" in prd
+
+
 def test_capitais_iguais_as_do_spec():
     spec = (RAIZ / "spec.md").read_text(encoding="utf-8")
     do_spec = re.findall(r"\d{7}", spec[spec.index("**Capitais (seed fixo") :].split("\n### ")[0])

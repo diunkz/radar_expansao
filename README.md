@@ -13,7 +13,7 @@
 Redes de farmácia escolhem novas praças **no feeling**. Os dados para decidir melhor são públicos (IBGE e BCB), mas estão espalhados, em formatos e periodicidades diferentes, sem histórico. O Radar transforma esses dados em **um ranking explicável de cidades** e num **semáforo de momento econômico**.
 
 ## 2. O cliente
-**Vitalis Farma** (fictícia): rede com lojas na capital paulista que quer abrir **5 lojas em 2027** em **cidades médias (50–500 mil hab.) fora das capitais**. Detalhes, perguntas de negócio e critérios: [`prd.md`](prd.md).
+**Vitalis Farma** (fictícia): rede com lojas na capital paulista e na Grande São Paulo que quer abrir **5 lojas em 2027** em **cidades médias (50–500 mil hab.) fora das capitais e da região onde já atua**. Detalhes, perguntas de negócio e critérios: [`prd.md`](prd.md).
 
 ## 3. Como o ranking funciona (resumo)
 A Vitalis é uma **farmácia de proximidade** (genéricos, uso contínuo, muitos cupons por dia), então volume e crescimento pesam mais que renda alta.
@@ -22,11 +22,11 @@ A Vitalis é uma **farmácia de proximidade** (genéricos, uso contínuo, muitos
 |---|---|---|
 | Crescimento populacional (Censo 2022 → estimativa mais recente) | 30% | IBGE 4714 + 6579 |
 | Envelhecimento (% 60+) | 20% | IBGE Censo 2022 (9514) |
-| Poder de compra (PIB per capita) | 20% | IBGE 5938 + população |
+| Poder de compra (renda mensal por pessoa das famílias, Censo 2022) | 20% | IBGE 10295 |
 | Densidade (hab./km²) | 15% | IBGE 4714 (área) + 6579 |
 | Escala (população) | 15% | IBGE 6579 |
 
-Cada critério vira nota de 0 a 100 pela posição entre as cidades elegíveis; a nota base é a média ponderada. **Cidade onde a população cresce mais rápido que a economia (PIB real) recebe ⚠️ e perde 10% da nota** (diluição de renda). Selic, câmbio, IPCA e **margem farma** (IPCA de produtos farmacêuticos × IPCA geral) formam o semáforo "acelerar ou segurar o caixa". No app, um **simulador** compara o perfil oficial com pesos iguais e com uma farmácia premium.
+Cada critério vira nota de 0 a 100 pela posição entre as cidades elegíveis; a nota base é a média ponderada. **Cidade onde a população cresce mais rápido que a economia (PIB real) recebe ⚠️ e perde 10% da nota** (diluição de renda). Onde o PIB por habitante é muito maior que o da cidade típica do estado (sinal de petróleo, mineração ou porto), o app mostra ℹ️ **PIB atípico**: o alerta é menos confiável ali. Selic, câmbio, IPCA e **margem farma** (IPCA de produtos farmacêuticos × IPCA geral) formam o semáforo "acelerar ou segurar o caixa". No app, um **simulador** compara o perfil oficial com pesos iguais e com uma farmácia premium.
 
 O raciocínio de negócio (a partir do Datacast do desafio) está em [`docs/negocio/`](docs/negocio/).
 
@@ -84,7 +84,7 @@ Toda linha de fato da silver guarda o `bronze_id` do JSON de origem. Query de ex
 
 ## 10. Limitações e próximos passos
 - Sem dado de concorrência (nº de farmácias) nas fontes → próximo passo: CNPJ/Receita (CNAE 4771-7/01), ANVISA/CNES.
-- PIB per capita é aproximação de renda → próximo passo: rendimento do Censo 2022.
+- A renda das famílias é de 2022 e é uma média → próximo passo: emprego formal e salários (RAIS, Caged).
 - Cobertura de planos de saúde (ANS) como novo critério.
 - Mapa por município (API de malhas do IBGE).
 

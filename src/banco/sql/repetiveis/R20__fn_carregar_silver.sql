@@ -14,6 +14,7 @@ declare
   v_regioes    jsonb;
   v_estados    jsonb;
   v_municipios jsonb;
+  v_metropoles jsonb;
 begin
   -- Duas cargas ao mesmo tempo (n8n e Python) esperam a vez, em vez de brigar pelas mesmas linhas.
   perform pg_advisory_xact_lock(hashtext('silver.fn_carregar_silver'));
@@ -27,7 +28,10 @@ begin
    where b.fonte = 'IBGE' and b.parametros->>'recurso' = 'municipios'
      and b.parametros->>'view' = 'nivelado'   -- no outro formato, os códigos viriam nulos
    order by b.ingerido_em desc, b.id desc limit 1;
-  if v_regioes is null or v_estados is null or v_municipios is null then
+  select b.payload into v_metropoles from bronze.api_respostas b
+   where b.fonte = 'IBGE' and b.parametros->>'recurso' = 'regioes-metropolitanas'
+   order by b.ingerido_em desc, b.id desc limit 1;
+  if v_regioes is null or v_estados is null or v_municipios is null or v_metropoles is null then
     raise exception 'A bronze não tem as localidades do IBGE. Rode a carga completa antes da silver.';
   end if;
 
@@ -61,20 +65,33 @@ begin
   return next;
 
   etapa := 'dim_municipio';
-  with gravadas as (
+  with metropoles as (
+    -- O IBGE repete o município quando a região tem sub-regiões: São Paulo vem 5 vezes na dela.
+    select (m->>'id')::int as municipio_id, array_agg(distinct x->>'nome' order by x->>'nome') as nomes
+    from jsonb_array_elements(v_metropoles) x
+    cross join lateral jsonb_array_elements(x->'municipios') m
+    group by (m->>'id')::int
+  ),
+  gravadas as (
     insert into silver.dim_municipio as d
-      (municipio_id, municipio_nome, uf_id, regiao_imediata_nome, regiao_intermediaria_nome, eh_capital)
+      (municipio_id, municipio_nome, uf_id, regiao_imediata_nome, regiao_intermediaria_nome, eh_capital,
+       regioes_metropolitanas)
     select (x->>'municipio-id')::int, x->>'municipio-nome', (x->>'UF-id')::smallint,
            x->>'regiao-imediata-nome', x->>'regiao-intermediaria-nome',
-           exists (select 1 from silver.vw_capitais c where c.municipio_id = (x->>'municipio-id')::int)
+           exists (select 1 from silver.vw_capitais c where c.municipio_id = (x->>'municipio-id')::int),
+           coalesce(p.nomes, '{}')
     from jsonb_array_elements(v_municipios) x
+    left join metropoles p on p.municipio_id = (x->>'municipio-id')::int
     on conflict (municipio_id) do update
       set municipio_nome = excluded.municipio_nome, uf_id = excluded.uf_id,
           regiao_imediata_nome = excluded.regiao_imediata_nome,
-          regiao_intermediaria_nome = excluded.regiao_intermediaria_nome, eh_capital = excluded.eh_capital
-      where (d.municipio_nome, d.uf_id, d.regiao_imediata_nome, d.regiao_intermediaria_nome, d.eh_capital)
+          regiao_intermediaria_nome = excluded.regiao_intermediaria_nome, eh_capital = excluded.eh_capital,
+          regioes_metropolitanas = excluded.regioes_metropolitanas
+      where (d.municipio_nome, d.uf_id, d.regiao_imediata_nome, d.regiao_intermediaria_nome, d.eh_capital,
+             d.regioes_metropolitanas)
             is distinct from (excluded.municipio_nome, excluded.uf_id, excluded.regiao_imediata_nome,
-                              excluded.regiao_intermediaria_nome, excluded.eh_capital)
+                              excluded.regiao_intermediaria_nome, excluded.eh_capital,
+                              excluded.regioes_metropolitanas)
     returning (xmax = 0) as nova
   )
   select count(*) filter (where nova), count(*) filter (where not nova), 0
@@ -102,8 +119,10 @@ begin
   ),
   por_resposta as (
     -- S6: soma das faixas. Se faltar alguma, o total é NULL: melhor sem dado do que com dado a menos.
+    -- Fora da 9514 só pode vir um valor; mais de um é categoria misturada, e também vira NULL.
     select bronze_id, ingerido_em, indicador_id, municipio_id, ano,
-           case when agregado <> 9514 then min(valor) when count(valor) = 9 then sum(valor) end as valor
+           case when agregado <> 9514 and count(*) = 1 then min(valor)
+                when agregado = 9514 and count(valor) = 9 then sum(valor) end as valor
     from achatado
     group by bronze_id, ingerido_em, indicador_id, agregado, municipio_id, ano
   ),

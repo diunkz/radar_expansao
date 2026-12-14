@@ -18,6 +18,8 @@ def metodologia(**mudanca) -> list[dict]:
             "fator": Decimal("0.10"),
             "criterios": 5,
             "faixas": 1,
+            "avisos": 1,
+            "na_regiao": 39,
         }
         for perfil in ("pesos_iguais", "premium", "proximidade")
     ]
@@ -36,6 +38,9 @@ def metodologia(**mudanca) -> list[dict]:
         (metodologia(penalidades=0, fator=None), False),
         (metodologia(criterios=4), False),
         (metodologia(faixas=0), False),
+        (metodologia(avisos=0), False),
+        (metodologia(na_regiao=38), False),  # a lista de regiões do IBGE veio incompleta
+        (metodologia(na_regiao=1), False),  # só a capital
         (metodologia()[:2], False),
         ([], False),
     ],
@@ -115,8 +120,11 @@ def anos(**mudanca) -> list[dict]:
         (anos(com_valor=0), "pib_mil_reais 2019: 0 com valor"),  # o formato mudou e tudo virou nulo
         (anos()[:1] + anos()[2:], "pib_mil_reais: falta 2019"),
         (anos()[3:], "falta população ou PIB"),
-        (anos()[:-1], "area_km2: 0 com valor"),
-        (anos()[:-1] + [CENSO[-1] | {"com_valor": 5500}], "area_km2: 5500 com valor"),  # faltou uma UF
+        (anos()[:-1], "renda_mensal_por_pessoa_censo: 0 com valor"),
+        (
+            anos()[:-1] + [CENSO[-1] | {"com_valor": 5500}],
+            "renda_mensal_por_pessoa_censo: 5500 com valor",
+        ),  # faltou uma UF
         ([], "falta população ou PIB"),
     ],
 )
@@ -141,11 +149,13 @@ def test_q16_aceita_os_anos_em_que_o_ibge_nao_publicou_estimativa(banco):
 
 
 def test_q4(banco):
-    banco([{"elegiveis": 99, "sem_dados": 1}])
+    certo = {"elegiveis": 99, "sem_dados": 1, "proibidas": 0, "na_regiao": 38}
+    banco([certo])
     assert validacoes.checar_q4(None).passou
-    banco([{"elegiveis": 98, "sem_dados": 2}])
-    assert not validacoes.checar_q4(None).passou
-    banco([{"elegiveis": 0, "sem_dados": 0}])
+    for erro in ({"elegiveis": 98, "sem_dados": 2}, {"elegiveis": 0, "sem_dados": 0}, {"proibidas": 1}):
+        banco([certo | erro])
+        assert not validacoes.checar_q4(None).passou
+    banco([certo | {"na_regiao": 0}])  # o filtro não achou ninguém
     assert not validacoes.checar_q4(None).passou
 
 
@@ -155,6 +165,7 @@ CERTO = {
         "maximo": Decimal("40"),
         "nulos": 0,
         "brasil": Decimal("15.8"),
+        "renda_brasil": Decimal("1639"),
     },
     validacoes.checar_q7: {"minimo": Decimal("9.7"), "maximo": Decimal("86.4"), "nulos": 0, "sobrando": 0},
     validacoes.checar_q9: {
@@ -174,6 +185,8 @@ CERTO = {
         "finais_erradas": 0,
         "fora_de_ordem": 0,
         "alertas_errados": 0,
+        "avisos_errados": 0,
+        "outra_versao": 0,
     },
 }
 
@@ -195,6 +208,10 @@ def test_gold_certa_passa(banco, checar):
         (validacoes.checar_q7, {"sobrando": 1}),
         (validacoes.checar_q7, {"minimo": None, "maximo": None}),
         (validacoes.checar_q6, {"brasil": Decimal("8.0")}),
+        (validacoes.checar_q6, {"renda_brasil": Decimal("1046")}),  # mediana no lugar da média
+        (validacoes.checar_q6, {"renda_brasil": Decimal("1678")}),  # só homens
+        (validacoes.checar_q6, {"renda_brasil": Decimal("1603")}),  # só mulheres
+        (validacoes.checar_q6, {"renda_brasil": None}),
         (validacoes.checar_q9, {"faltando": 1}),
         (validacoes.checar_q9, {"sem_dado": 1}),
         (validacoes.checar_q9, {"contas_erradas": 1}),
@@ -211,6 +228,8 @@ def test_gold_certa_passa(banco, checar):
         (validacoes.checar_q14, {"finais_erradas": 1}),
         (validacoes.checar_q14, {"fora_de_ordem": 1}),
         (validacoes.checar_q14, {"alertas_errados": 1}),
+        (validacoes.checar_q14, {"avisos_errados": 1}),
+        (validacoes.checar_q14, {"outra_versao": 1}),
         (validacoes.checar_q14, {"elegiveis": 0}),
     ],
 )

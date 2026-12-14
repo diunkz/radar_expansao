@@ -57,5 +57,5 @@ pytest -q
 - Conexão Supabase pelo **pooler** (porta 5432, usuário `postgres.<project_ref>`), com `sslmode=require`.
 - Bronze é **append-only**. Transformação só na silver. Gold só com tabelas que respondem perguntas do PRD.
 - Anos de referência vêm do dado (`max(ano)`), nunca fixos no código.
-- Ranking v1.2: 5 critérios 30/20/20/15/15 (perfil proximidade) e `nota_final = nota_base × 0,90` quando há alerta de diluição. Pesos e fator vêm de `gold.metodologia_ranking`.
+- Ranking v1.3: 5 critérios 30/20/20/15/15 (perfil proximidade), com renda das famílias do Censo 2022 (não PIB per capita), Grande São Paulo fora, aviso de PIB atípico que não muda a nota e `nota_final = nota_base × 0,90` quando há alerta de diluição. Pesos e fator vêm de `gold.metodologia_ranking`.
 - Citação do Datacast entre aspas só se estiver em `docs/negocio/datacast_citacoes.md`.

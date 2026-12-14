@@ -30,8 +30,13 @@ MINIMO_DE_MUNICIPIOS = 5570
 MINIMO_COM_VALOR = 5550
 # Anos em que o IBGE não publicou a tabela (nº 3). Qualquer outro buraco é falha da carga.
 ANOS_NAO_PUBLICADOS = {"populacao_estimada": {2007, 2010, 2022, 2023}, "pib_mil_reais": set()}
-# Só têm um ano. Sem eles, a cidade fica sem crescimento, idosos ou densidade e sai do ranking.
-INDICADORES_DO_CENSO = ("populacao_censo", "populacao_60_mais_censo", "area_km2")
+# Só têm um ano. Sem eles, a cidade fica sem crescimento, idosos, renda ou densidade e sai do ranking.
+INDICADORES_DO_CENSO = (
+    "populacao_censo",
+    "populacao_60_mais_censo",
+    "area_km2",
+    "renda_mensal_por_pessoa_censo",
+)
 
 SQL_Q1 = """
 select
@@ -71,7 +76,8 @@ SQL_Q16 = """
 select indicador_id, ano, count(*) as municipios, count(valor) as com_valor
 from silver.fato_indicador_municipal
 where indicador_id in ('populacao_estimada', 'pib_mil_reais',
-                       'populacao_censo', 'populacao_60_mais_censo', 'area_km2')
+                       'populacao_censo', 'populacao_60_mais_censo', 'area_km2',
+                       'renda_mensal_por_pessoa_censo')
 group by indicador_id, ano
 order by indicador_id, ano
 """
@@ -84,11 +90,18 @@ select
   max(fator) filter (where item_id = 'penalidade_diluicao') as fator,
   count(peso) filter (where item_id in ('crescimento', 'envelhecimento', 'renda', 'densidade', 'escala'))
     as criterios,
-  count(*) filter (where item_id = 'filtro_populacao' and valor_min < valor_max) as faixas
-from gold.metodologia_ranking
+  count(*) filter (where item_id = 'filtro_populacao' and valor_min < valor_max) as faixas,
+  count(*) filter (where item_id = 'aviso_pib_atipico' and valor_max > 0) as avisos,
+  (select count(*) from silver.dim_municipio m
+    where max(t.valor_texto) filter (where t.item_id = 'filtro_regiao_cliente')
+          = any (m.regioes_metropolitanas)) as na_regiao
+from gold.metodologia_ranking t
 group by perfil
 order by perfil
 """
+# A Região Metropolitana de São Paulo tem 39 municípios. Com a lista do IBGE pela metade, uma cidade onde o
+# cliente já atua entraria no ranking. Mudou a região do cliente (PRD §5.1)? Mude aqui também.
+MINIMO_NA_REGIAO_DO_CLIENTE = 39
 
 
 def checar_q1(engine: Engine) -> Resultado:
@@ -161,34 +174,52 @@ def checar_q16(engine: Engine) -> Resultado:
 
 
 def checar_q5(engine: Engine) -> Resultado:
-    """Cada um dos 3 perfis tem os 5 pesos somando 1, uma faixa de população e uma penalidade válida."""
+    """Cada um dos 3 perfis tem os 5 pesos somando 1, os filtros, a penalidade e o aviso válidos."""
     linhas = db.executar_sql(engine, SQL_Q5)
     passou = len(linhas) == 3 and all(
         linha["soma_pesos"] == 1
         and linha["criterios"] == 5
         and linha["faixas"] == 1
         and linha["penalidades"] == 1
+        and linha["avisos"] == 1
+        and linha["na_regiao"] >= MINIMO_NA_REGIAO_DO_CLIENTE
         and 0 < (linha["fator"] or 0) < 0.5
         for linha in linhas
     )
-    detalhe = "; ".join(f"{x['perfil']}: soma {x['soma_pesos']}, penalidade {x['fator']}" for x in linhas)
-    return Resultado("Q5", "Pesos, faixa e penalidade da metodologia", passou, detalhe or "tabela vazia")
+    detalhe = "; ".join(
+        f"{x['perfil']}: soma {x['soma_pesos']}, penalidade {x['fator']}, região com {x['na_regiao']}"
+        for x in linhas
+    )
+    return Resultado("Q5", "Pesos, filtros e penalidade da metodologia", passou, detalhe or "tabela vazia")
 
 
 SQL_Q4 = """
-select count(*) filter (where elegivel) as elegiveis,
-       count(*) filter (where motivo_inelegibilidade = 'dados_insuficientes') as sem_dados
-from gold.ranking_expansao
+select
+  count(*) filter (where r.elegivel) as elegiveis,
+  count(*) filter (where r.motivo_inelegibilidade = 'dados_insuficientes') as sem_dados,
+  count(*) filter (where r.elegivel and (m.eh_capital or t.valor_texto = any (m.regioes_metropolitanas)))
+    as proibidas,
+  count(*) filter (where r.motivo_inelegibilidade = 'regiao_atual_do_cliente') as na_regiao
+from gold.ranking_expansao r
+join silver.dim_municipio m using (municipio_id)
+cross join (select valor_texto from gold.metodologia_ranking
+             where perfil = 'proximidade' and item_id = 'filtro_regiao_cliente') t
 """
 
 # Censo 2022: 32.113.490 de 203.080.756 pessoas. Longe disso, faltou faixa de idade na soma.
 PCT_60_MAIS_BRASIL = Decimal("15.8")
+# Média do país no Censo 2022 (IBGE 10295). Com 1% de folga, pega a troca da média pela mediana (R$ 1.046)
+# e até o recorte errado de sexo (homens R$ 1.678, mulheres R$ 1.603).
+RENDA_BRASIL_REAIS = Decimal("1638")
 
 SQL_Q6 = """
 select min(i.pct_pop_60_mais) as minimo, max(i.pct_pop_60_mais) as maximo,
        count(*) filter (where r.elegivel and i.pct_pop_60_mais is null) as nulos,
        round(sum(i.pct_pop_60_mais * i.populacao_censo_2022)
-             / nullif(sum(i.populacao_censo_2022), 0), 1) as brasil
+             / nullif(sum(i.populacao_censo_2022), 0), 1) as brasil,
+       round(sum(i.renda_mensal_por_pessoa_reais * i.populacao_censo_2022)
+             / nullif(sum(i.populacao_censo_2022) filter (where i.renda_mensal_por_pessoa_reais is not null),
+                      0)) as renda_brasil
 from gold.indicadores_municipio i
 join gold.ranking_expansao r using (municipio_id)
 """
@@ -264,6 +295,7 @@ from gold_ipca g
 TOLERANCIA_IPCA_PP = 0.1
 
 # Refaz a nota por outro caminho: cada nota é ligada ao seu peso pelo nome do critério.
+# A mediana do PIB por pessoa no estado também é refeita: o valor do meio, ou a média dos dois do meio.
 SQL_Q14 = """
 with notas as (
   select r.municipio_id, r.nota_base, v.criterio, v.valor, v.nota
@@ -271,7 +303,7 @@ with notas as (
   cross join lateral (values
     ('crescimento',    r.cresc_pop_aa_pct,     r.nota_crescimento),
     ('envelhecimento', r.pct_pop_60_mais,      r.nota_envelhecimento),
-    ('renda',          r.pib_per_capita_reais, r.nota_renda),
+    ('renda',          r.renda_mensal_por_pessoa_reais, r.nota_renda),
     ('densidade',      r.densidade_hab_km2,    r.nota_densidade),
     ('escala',         r.populacao,            r.nota_escala)
   ) as v (criterio, valor, nota)
@@ -287,6 +319,19 @@ ordem as (
   -- Quem tem valor maior não pode ter nota menor.
   select n.nota < lag(n.nota) over (partition by n.criterio order by n.valor) as fora
   from notas n
+),
+fila as (
+  select uf_sigla, pib_per_capita_reais as pib_pc,
+         row_number() over (partition by uf_sigla order by pib_per_capita_reais) as lugar,
+         count(*) over (partition by uf_sigla) as total
+  from gold.indicadores_municipio
+  where pib_per_capita_reais is not null
+),
+medianas as (
+  select uf_sigla, avg(pib_pc) as pib_pc
+  from fila
+  where lugar in ((total + 1) / 2, (total + 2) / 2)
+  group by uf_sigla
 )
 select
   count(*) as elegiveis,
@@ -299,9 +344,19 @@ select
   (select count(*) from ordem o where o.fora) as fora_de_ordem,
   (select count(*) from gold.indicadores_municipio i
     where i.alerta_diluicao is distinct from (i.cresc_pop_aa_pct > i.cresc_pib_real_aa_pct)
-  ) as alertas_errados
+  ) as alertas_errados,
+  (select count(*)
+   from gold.indicadores_municipio i
+   join gold.ranking_expansao g using (municipio_id)
+   left join medianas d on d.uf_sigla = i.uf_sigla
+   cross join (select valor_max from gold.metodologia_ranking
+                where perfil = 'proximidade' and item_id = 'aviso_pib_atipico') a
+   where i.pib_atipico is distinct from (i.pib_per_capita_reais / d.pib_pc > a.valor_max)
+      or g.pib_atipico is distinct from i.pib_atipico
+  ) as avisos_errados,
+  count(*) filter (where r.versao_metodologia is distinct from t.versao) as outra_versao
 from gold.ranking_expansao r
-cross join (select fator from gold.metodologia_ranking
+cross join (select fator, versao from gold.metodologia_ranking
              where perfil = 'proximidade' and item_id = 'penalidade_diluicao') t
 where r.elegivel
 """
@@ -315,19 +370,22 @@ where elegivel
 
 
 def checar_q4(engine: Engine) -> Resultado:
-    """Quase toda cidade média tem os 5 critérios."""
+    """Quase toda cidade média tem os 5 critérios, e nenhuma fica na capital ou na região do cliente."""
     linha = db.executar_sql(engine, SQL_Q4)[0]
     total = linha["elegiveis"] + linha["sem_dados"]
     return Resultado(
         "Q4",
         "Cidades médias com os 5 critérios",
-        linha["elegiveis"] > 0 and linha["elegiveis"] >= 0.99 * total,
-        f"{linha['elegiveis']} de {total}",
+        linha["elegiveis"] > 0
+        and linha["elegiveis"] >= 0.99 * total
+        and linha["na_regiao"] > 0
+        and linha["proibidas"] == 0,
+        f"{linha['elegiveis']} de {total}, {linha['na_regiao']} fora por serem da região do cliente",
     )
 
 
 def checar_q6(engine: Engine) -> Resultado:
-    """Parcela de 60 anos ou mais possível em cada cidade e certa no país."""
+    """Parcela de 60 anos ou mais possível em cada cidade, e ela e a renda certas no país."""
     x = db.executar_sql(engine, SQL_Q6)[0]
     passou = (
         x["minimo"] is not None
@@ -335,10 +393,11 @@ def checar_q6(engine: Engine) -> Resultado:
         and x["maximo"] <= 100
         and x["nulos"] == 0
         and abs(x["brasil"] - PCT_60_MAIS_BRASIL) <= 1
+        and x["renda_brasil"] is not None
+        and abs(x["renda_brasil"] / RENDA_BRASIL_REAIS - 1) <= Decimal("0.01")
     )
-    return Resultado(
-        "Q6", "População de 60 anos ou mais", passou, f"Brasil {x['brasil']}%, {x['nulos']} nulos"
-    )
+    detalhe = f"Brasil {x['brasil']}% e R$ {x['renda_brasil']} por mês, {x['nulos']} nulos"
+    return Resultado("Q6", "População de 60 anos ou mais e renda", passou, detalhe)
 
 
 def checar_q7(engine: Engine) -> Resultado:
@@ -409,6 +468,8 @@ def checar_q14(engine: Engine) -> Resultado:
             ("finais_erradas", "notas finais erradas"),
             ("fora_de_ordem", "notas fora de ordem"),
             ("alertas_errados", "alertas errados"),
+            ("avisos_errados", "avisos de PIB atípico errados"),
+            ("outra_versao", "calculadas com outra versão da metodologia: recarregue a gold"),
         )
         if x[chave]
     ]

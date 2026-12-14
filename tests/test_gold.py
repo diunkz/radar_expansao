@@ -66,7 +66,7 @@ def test_pesos_filtros_e_penalidade_vem_da_metodologia():
     """Todo item que a gold procura existe no seed, e nenhum peso ou filtro aparece na função."""
     seed = next(m.sql for m in migrar.listar_migrations() if "insert into gold.metodologia_ranking" in m.sql)
     itens = set(re.findall(r"t\.item_id = '(\w+)'", GOLD))
-    assert len(itens) == 7
+    assert len(itens) == 9
     assert all(f"'{item}'" in seed for item in itens)
     ranking = GOLD[GOLD.index("etapa := 'ranking_expansao'") : GOLD.index("etapa := 'contexto_macro'")]
     assert not re.search(r"\b(0\.\d+|50000|500000)\b", ranking)
@@ -77,6 +77,26 @@ def test_metodologia_incompleta_ou_ranking_vazio_desfaz_a_carga():
     inicio = GOLD.index("truncate ")
     assert "está sem peso, faixa de população ou penalidade" in GOLD[:inicio]
     assert "O ranking ficou vazio ou com cidade sem nota" in GOLD[inicio:]
+
+
+def test_poder_de_compra_usa_a_renda_das_familias():
+    """prd.md §5.2: o PIB por habitante fica no alerta e no aviso, nunca na nota nem na elegibilidade."""
+    ranking = GOLD[
+        GOLD.index("etapa := 'ranking_expansao'") : GOLD.index("gravadas as ( insert into gold.ranking")
+    ]
+    assert "order by a.renda_mensal_por_pessoa_reais" in ranking
+    assert "pib" not in ranking
+
+
+def test_motivos_na_ordem_do_prd():
+    motivos = re.findall(r"then '(\w+)'", GOLD[GOLD.index("avaliadas as (") : GOLD.index("notas as (")])
+    assert motivos == ["capital", "regiao_atual_do_cliente", "fora_da_faixa", "dados_insuficientes"]
+
+
+def test_regiao_do_cliente_e_aviso_ausentes_param_a_carga():
+    inicio = GOLD[: GOLD.index("truncate ")]
+    assert "A região do cliente em gold.metodologia_ranking não existe na lista do IBGE" in inicio
+    assert "sem o limite do aviso de PIB atípico" in inicio
 
 
 def test_so_a_nota_final_e_arredondada():
@@ -103,6 +123,7 @@ RANKING = [
         "cidade": "Alfa-SP",
         "nota_base": 90,
         "alerta": "sim",
+        "aviso": "PIB atípico",
         "nota_final": 81,
         "posicao_sem_penalidade": 1,
         "posicao_pesos_iguais": 3,
@@ -123,7 +144,7 @@ def test_resumo_mostra_top_10_penalidade_e_estabilidade(monkeypatch, capsys, man
     monkeypatch.setattr(executar.db, "executar_sql", lambda _, sql: respostas[sql])
     executar.mostrar_resultado(None)
     saida = capsys.readouterr().out
-    assert "Alfa-SP" in saida
+    assert "Alfa-SP" in saida and "PIB atípico" in saida
     assert f"{mantidas} das 10 continuam no Top 10: {leitura}" in saida
     assert "Sem a penalidade, 9 das 10 continuam" in saida
     assert "Beta-MG (5º para 32º)" in saida

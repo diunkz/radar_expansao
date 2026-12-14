@@ -8,6 +8,7 @@ values
   ('populacao_censo',         'População no Censo',                      'pessoas',     'IBGE', '4714',  '93',   '{}',             'censo',  'municipio'),
   ('area_km2',                'Área territorial',                        'km2',         'IBGE', '4714',  '6318', '{}',             'censo',  'municipio'),
   ('populacao_60_mais_censo', 'População com 60 anos ou mais no Censo',  'pessoas',     'IBGE', '9514',  '93',   '{"287": "60+ (soma de 9 categorias)"}', 'censo', 'municipio'),
+  ('renda_mensal_por_pessoa_censo', 'Renda mensal por pessoa do domicílio no Censo, média', 'reais', 'IBGE', '10295', '13431', '{}', 'censo', 'municipio'),
   ('ipca_mensal',             'IPCA geral, variação no mês',             'pct',         'IBGE', '7060',  '63',   '{"315": "7169"}', 'mensal', 'brasil'),
   ('ipca_12m',                'IPCA geral, acumulado em 12 meses',       'pct',         'IBGE', '7060',  '2265', '{"315": "7169"}', 'mensal', 'brasil'),
   ('ipca_farma_mensal',       'IPCA de produtos farmacêuticos, variação no mês',       'pct', 'IBGE', '7060', '63',   '{"315": "7662"}', 'mensal', 'brasil'),

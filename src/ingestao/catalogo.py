@@ -11,7 +11,7 @@ UFS = (
     *(50, 51, 52, 53),
 )
 
-LOCALIDADES = ("regioes", "estados", "municipios")
+LOCALIDADES = ("regioes", "estados", "municipios", "regioes-metropolitanas")
 
 SERIES_BCB = ("432", "10813")  # meta da Selic e dólar de compra, diárias
 SERIE_DO_DOLAR = "10813"  # só dias úteis: pode não ter cotação no começo de janeiro
@@ -45,6 +45,9 @@ AGREGADOS = {
             "93",
             localidades=tuple(f"N6[N3[{uf}]]" for uf in UFS),
             classificacao=f"2[6794]|286[113635]|287[{IDADES_60_MAIS_E_TOTAL}]",
+        ),
+        Agregado(  # Censo 2022: renda mensal por pessoa do domicílio, média, total de sexo, cor e idade
+            "10295", "13431", classificacao="2[6794]|86[95251]|58[95253]"
         ),
         Agregado(  # IPCA geral e de produtos farmacêuticos, mensal e em 12 meses
             "7060",

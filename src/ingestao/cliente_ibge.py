@@ -43,7 +43,7 @@ class ClienteIbge:
         return Resposta("IBGE", endpoint, parametros, url, status, payload)
 
     def buscar_localidades(self, recurso: str) -> Resposta:
-        """Baixa regioes, estados ou municipios (estes no modo nivelado: ver pegadinha nº 1)."""
+        """Baixa um recurso de LOCALIDADES. Municípios vêm no modo nivelado: ver pegadinha nº 1."""
         consulta = {"view": "nivelado"} if recurso == "municipios" else {}
         return self._buscar(f"/api/v1/localidades/{recurso}", consulta, {"recurso": recurso, **consulta})
 

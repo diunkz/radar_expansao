@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Versão** | v1.2 — 13/12/2026 (v1.1 + penalidade de diluição na nota, D-15; base de negócio e subagente de revisão; ambientes dev/oficial e migrations versionadas, D-16) |
+| **Versão** | v1.3 — 13/12/2026 (renda das famílias, aviso de PIB atípico e região do cliente: D-17 a D-19) · v1.2 (v1.1 + penalidade de diluição na nota, D-15; base de negócio e subagente de revisão; ambientes dev/oficial e migrations versionadas, D-16) |
 | **Relacionados** | `prd.md` (o quê e por quê) · `agents.md` (regras para a IA) · `docs/REFERENCIA_APIS.md` (códigos e pegadinhas testados) · `docs/negocio/` (princípios de negócio PN-01 a PN-14, Datacast) |
 | **Regra de ouro** | Mudou tabela, coluna, regra ou endpoint? **Atualize este arquivo no mesmo commit.** |
 
@@ -81,12 +81,14 @@ Detalhes, respostas de exemplo e todas as pegadinhas: `docs/REFERENCIA_APIS.md`.
 | (dimensões) | `/api/v1/localidades/regioes` | — | 1 chamada |
 | (dimensões) | `/api/v1/localidades/estados` | — | 1 chamada |
 | (dimensões) | `/api/v1/localidades/municipios` | `view=nivelado` | 1 chamada |
+| (dimensões) | `/api/v1/localidades/regioes-metropolitanas` | — | 1 chamada (90 regiões, ≈ 92 KB) |
 | `populacao_estimada` | `/api/v3/agregados/6579/periodos/{ano}/variaveis/9324` | `localidades=N6[all]` | 1 por ano disponível |
 | `pib_mil_reais` | `/api/v3/agregados/5938/periodos/{ano}/variaveis/37` | `localidades=N6[all]` | 1 por ano disponível |
 | `populacao_censo`, `area_km2` | `/api/v3/agregados/4714/periodos/2022/variaveis/93\|6318\|614` | `localidades=N6[all]` | 1 chamada (estático; ≈ 2 MB, ≈ 14 s — testado) |
 | `populacao_60_mais_censo` | `/api/v3/agregados/9514/periodos/2022/variaveis/93` | `localidades=N6[N3[{uf}]]` · `classificacao=2[6794]\|286[113635]\|287[100362,93095,93096,93097,93098,49108,49109,60040,60041,6653]` | 1 por UF (27) |
+| `renda_mensal_por_pessoa_censo` | `/api/v3/agregados/10295/periodos/2022/variaveis/13431` | `localidades=N6[all]` · `classificacao=2[6794]\|86[95251]\|58[95253]` (total de sexo, cor e idade) | 1 chamada (estático) |
 | `ipca_mensal`, `ipca_12m`, `ipca_farma_mensal`, `ipca_farma_12m` | `/api/v3/agregados/7060/periodos/{AAAAMM\|...}/variaveis/63\|2265` | `localidades=N1[all]` · `classificacao=315[7169,7662]` | 1 por ano (2020→) |
-| (controle) | `/api/v3/agregados/{6579\|5938\|7060}/periodos` | — | no backfill, os 5 agregados; no incremental, só estes 3. **Não** vai para a bronze |
+| (controle) | `/api/v3/agregados/{6579\|5938\|7060}/periodos` | — | no backfill, os 6 agregados; no incremental, só estes 3. **Não** vai para a bronze |
 
 ### 3.2 BCB (SGS)
 | indicador_id | Endpoint | Parâmetros | Lote |
@@ -100,7 +102,7 @@ Detalhes, respostas de exemplo e todas as pegadinhas: `docs/REFERENCIA_APIS.md`.
 ### 3.3 Como lidamos com o limite da API do IBGE (D-02)
 1. **Nunca** pedir `periodos/all` com `N6[all]` (testado: HTTP 500 genérico).
 2. Lote padrão: **1 período × 1 variável × todos os municípios** (≈ 5,6 mil valores, ≈ 680 KB, < 1 s).
-3. Tabela com classificação (9514): **1 UF por chamada**.
+3. Tabela 9514 (10 categorias de idade): **1 UF por chamada**. A 10295 também tem classificação, mas pede só os totais e cabe em uma chamada.
 4. Até **3 tentativas** por chamada, com esperas de 2 s e 4 s, só para o que pode passar sozinho (rede, 429, 5xx, tempo esgotado). Se o lote `N6[all]` ainda falhar com 5xx ou tempo esgotado, o cliente **cai para lotes por UF** (`N6[N3[uf]]`) daquele período e segue; UF que falhar é listada no erro, e 3 UFs seguidas com falha encerram a busca. Erro 4xx para na hora.
 5. Pausa de 0,5 s entre chamadas; `timeout=60`.
 6. Na carga completa, um pedido que falha (IBGE ou BCB) **não impede os outros**. O lote fecha como `erro` com a lista do que faltou, o comando devolve 1 e a silver não é carregada. Depois de 3 falhas temporárias seguidas, o resto daquela API é pulado.
@@ -186,7 +188,8 @@ create table if not exists silver.dim_municipio (
   uf_id                      smallint not null references silver.dim_uf(uf_id),
   regiao_imediata_nome       text,
   regiao_intermediaria_nome  text,
-  eh_capital                 boolean not null default false
+  eh_capital                 boolean not null default false,
+  regioes_metropolitanas     text[] not null default '{}'   -- V005; nomes do IBGE (39 municípios estão em 2)
 );
 
 create table if not exists silver.dim_calendario (
@@ -239,6 +242,7 @@ create table if not exists silver.fato_indicador_macro (
 | populacao_censo | IBGE | 4714 | 93 | {} | censo | municipio | pessoas |
 | area_km2 | IBGE | 4714 | 6318 | {} | censo | municipio | km2 |
 | populacao_60_mais_censo | IBGE | 9514 | 93 | {"287": "60+ (soma de 9 categorias)"} | censo | municipio | pessoas |
+| renda_mensal_por_pessoa_censo | IBGE | 10295 | 13431 | {} | censo | municipio | reais |
 | ipca_mensal | IBGE | 7060 | 63 | {"315":"7169"} | mensal | brasil | pct |
 | ipca_12m | IBGE | 7060 | 2265 | {"315":"7169"} | mensal | brasil | pct |
 | ipca_farma_mensal | IBGE | 7060 | 63 | {"315":"7662"} | mensal | brasil | pct |
@@ -278,7 +282,11 @@ create table if not exists gold.indicadores_municipio (          -- P3, P4, P5, 
   alerta_diluicao         boolean,           -- cresc_pop_aa_pct > cresc_pib_real_aa_pct (P8)
   pct_pop_60_mais         numeric,           -- % de 60+ no Censo 2022
   faixa_populacional      text,              -- '<50 mil', '50–100 mil', '100–250 mil', '250–500 mil', '>500 mil'
-  atualizado_em           timestamptz not null default now()
+  atualizado_em           timestamptz not null default now(),
+  ano_renda                     smallint,    -- V005: ano do Censo da renda (hoje 2022)
+  renda_mensal_por_pessoa_reais numeric,     -- V005: renda do domicílio ÷ moradores, média
+  pib_pc_vs_mediana_uf          numeric,     -- V005: 3,0 = 3 vezes a mediana do estado
+  pib_atipico                   boolean      -- V005: acima do limite de aviso_pib_atipico
 );
 
 create table if not exists gold.ranking_expansao (               -- P1, P2, P6, P7, P9
@@ -287,7 +295,7 @@ create table if not exists gold.ranking_expansao (               -- P1, P2, P6, 
   uf_sigla                char(2) not null,
   regiao_nome             text not null,
   elegivel                boolean not null,
-  motivo_inelegibilidade  text,              -- capital | fora_da_faixa | dados_insuficientes
+  motivo_inelegibilidade  text,              -- capital | regiao_atual_do_cliente | fora_da_faixa | dados_insuficientes
   nota_crescimento        numeric,           -- 0–100 (percentil entre elegíveis)
   nota_envelhecimento     numeric,
   nota_renda              numeric,
@@ -307,19 +315,22 @@ create table if not exists gold.ranking_expansao (               -- P1, P2, P6, 
   pib_per_capita_reais    numeric,
   densidade_hab_km2       numeric,
   alerta_diluicao         boolean,
-  versao_metodologia      text not null,     -- ex.: 'v1.2'
-  calculado_em            timestamptz not null default now()
+  versao_metodologia      text not null,     -- ex.: 'v1.3'
+  calculado_em            timestamptz not null default now(),
+  renda_mensal_por_pessoa_reais numeric,     -- V005
+  pib_atipico                   boolean      -- V005: só aviso, não muda a nota (PRD §5.3.1)
 );
 
 create table if not exists gold.metodologia_ranking (            -- P7, P9 e página "Como calculamos"
   perfil           text not null check (perfil in ('proximidade','pesos_iguais','premium')),
-  item_id          text not null,             -- crescimento, envelhecimento, renda, densidade, escala, filtro_populacao, filtro_capital, filtro_dados, penalidade_diluicao
-  item_tipo        text not null check (item_tipo in ('criterio','filtro','ajuste')),
+  item_id          text not null,             -- crescimento, envelhecimento, renda, densidade, escala, filtro_populacao, filtro_capital, filtro_regiao_cliente, filtro_dados, penalidade_diluicao, aviso_pib_atipico
+  item_tipo        text not null check (item_tipo in ('criterio','filtro','ajuste','aviso')),   -- 'aviso' na V005
   descricao        text not null,
   indicador_fonte  text,                      -- ex.: 'IBGE 6579 var 9324 + IBGE 4714 var 93'
   peso             numeric,                   -- só para critérios; soma = 1 por perfil
   valor_min        numeric,                   -- só para filtros
-  valor_max        numeric,
+  valor_max        numeric,                   -- no aviso_pib_atipico, o limite (3 vezes a mediana)
+  valor_texto      text,                      -- V005: no filtro_regiao_cliente, o nome da região no IBGE
   fator            numeric,                   -- só para ajustes: 0.10 = desconto de 10% na nota (penalidade_diluicao)
   principio        text,                      -- princípio de negócio de origem, ex.: 'PN-02' (docs/negocio/principios_negocio.md)
   justificativa    text not null,
@@ -409,12 +420,12 @@ offset 0;
 ### 5.3 Regras (todas idempotentes, via `insert ... on conflict do update`)
 | # | Regra |
 |---|---|
-| S1 | **Dimensões** vêm dos payloads de localidades mais recentes (`distinct on` pelo `ingerido_em desc`). `municipio_nome` = `municipio-nome` do modo nivelado. `uf_id`/`regiao_id` = códigos IBGE. `eh_capital` = código em `silver.vw_capitais` (§4.2) |
+| S1 | **Dimensões** vêm dos payloads de localidades mais recentes (`distinct on` pelo `ingerido_em desc`). `municipio_nome` = `municipio-nome` do modo nivelado. `uf_id`/`regiao_id` = códigos IBGE. `eh_capital` = código em `silver.vw_capitais` (§4.2). `regioes_metropolitanas` = nomes, sem repetir, das regiões em que o município aparece em `regioes-metropolitanas` (lista vazia se nenhuma) |
 | S2 | `dim_calendario` = `generate_series('2001-01-01', '2027-12-31', '1 day')` (estender quando necessário) |
 | S3 | **Valores ausentes**: qualquer texto que não case com `^-?\d+(\.\d+)?$` vira `NULL`. **Exceção:** na tabela 9514, `-` significa zero (ninguém na faixa de idade) e vira `0` (já feito nas views; prova em `notebooks/01_exploracao_apis.ipynb` §3.4) |
 | S4 | **Tipos**: `municipio_id` = `int` (7 dígitos); valores = `numeric`; períodos IBGE anuais = `smallint`; mensais `AAAAMM` → `to_date(periodo,'YYYYMM')`; datas BCB `dd/MM/aaaa` → `date` |
 | S5 | **Mapeamento indicador**: linha da view → `indicador_id` por (`agregado`, `variavel`, `categorias`) conforme `dim_indicador` |
-| S6 | `populacao_60_mais_censo` = **soma** das 9 categorias de idade 60+ da tabela 9514 por município (NULL se faltar alguma); `bronze_id` = o do payload da UF |
+| S6 | `populacao_60_mais_censo` = **soma** das 9 categorias de idade 60+ da tabela 9514 por município (NULL se faltar alguma); `bronze_id` = o do payload da UF. Nas outras tabelas só pode vir 1 valor por município e ano: com mais de um (categorias misturadas), grava NULL |
 | S7 | **Duplicados**: se a mesma chave (município, indicador, ano) / (data, indicador) aparecer em mais de um payload, vale o **mais recente** (`distinct on ... order by ingerido_em desc, bronze_id desc`). **Limitação:** se o IBGE publicar um valor, mudar e depois voltar ao anterior, a volta não é percebida, porque a bronze já tem aquela resposta (§4.1) |
 | S8 | **Selic**: só entra data até hoje (a série traz datas futuras). "Hoje" é a data de São Paulo, `(now() at time zone 'America/Sao_Paulo')::date`: o banco usa UTC, e depois das 21h `current_date` já é amanhã |
 | S9 | Só entram municípios presentes em `dim_municipio` (integridade); linhas órfãs vão para a contagem `rejeitados` no retorno da função |
@@ -422,7 +433,7 @@ offset 0;
 
 ## 6. Regras de transformação — silver → gold (`gold.fn_carregar_gold()`)
 
-**Ordem no pipeline:** silver → checagens Q1, Q2, Q3, Q5, Q8, Q10 e Q16 → gold → demais checagens. Se uma das primeiras falhar, a gold não é recarregada e o app continua com a versão anterior. Essa trava está no Python; o n8n ainda precisa dela (T11). A própria função também para, sem trocar nada, se faltar peso, faixa ou penalidade na metodologia, mês de IPCA no período do PIB, ou se o ranking sair vazio.
+**Ordem no pipeline:** silver → checagens Q1, Q2, Q3, Q5, Q8, Q10 e Q16 → gold → demais checagens. Se uma das primeiras falhar, a gold não é recarregada e o app continua com a versão anterior. Essa trava está no Python; o n8n ainda precisa dela (T11). A própria função também para, sem trocar nada, se faltar peso, faixa, penalidade ou limite do aviso na metodologia, se a região do cliente não existir na lista do IBGE, se faltar mês de IPCA no período do PIB, ou se o ranking sair vazio.
 
 Executa em **uma transação**: `truncate` + `insert` de 4 tabelas gold (volume pequeno → recarga completa é mais simples e segura). A `metodologia_ranking` é carga fixa do `R12__gold_seeds.sql` (§6.3) e a função **nunca** a trunca: o `migrar` só a repõe quando o arquivo muda.
 
@@ -445,22 +456,25 @@ Executa em **uma transação**: `truncate` + `insert` de 4 tabelas gold (volume 
 | `cresc_pib_real_aa_pct` | `(power((pib_mil_reais / pib_mil_reais_base) / (1 + ipca_acum_periodo_pct/100), 1.0/4) - 1) * 100` — **D-12**. NULL se um dos PIBs não for positivo |
 | `alerta_diluicao` | `cresc_pop_aa_pct > cresc_pib_real_aa_pct` (NULL se faltar um dos dois). Janelas diferentes (população 2022→atual; PIB 2019→2023) porque cada uma é a tendência recente mais confiável da sua série — limitação explicada no app |
 | `pct_pop_60_mais` | `populacao_60_mais_censo / populacao_censo * 100` |
+| `ano_renda` / `renda_mensal_por_pessoa_reais` | `max(ano)` de `renda_mensal_por_pessoa_censo` (hoje 2022) e o valor desse ano: renda mensal do domicílio dividida pelos moradores, média, em reais de 2022 — **D-17** |
+| `pib_pc_vs_mediana_uf` | `pib_per_capita_reais` ÷ mediana do `pib_per_capita_reais` dos municípios da UF |
+| `pib_atipico` | `pib_pc_vs_mediana_uf` > `valor_max` do item `aviso_pib_atipico` (hoje 3). NULL sem PIB — **D-18** |
 | `faixa_populacional` | `<50 mil` · `50–100 mil` · `100–250 mil` · `250–500 mil` · `>500 mil` |
 
 ### 6.2 `gold.ranking_expansao`
 1. **Elegibilidade** (ordem de checagem → primeiro motivo que falhar):
-   `eh_capital` → `capital`; `populacao` fora de **[50.000, 500.000]** → `fora_da_faixa`; qualquer um de `cresc_pop_aa_pct`, `pct_pop_60_mais`, `pib_per_capita_reais`, `densidade_hab_km2`, `populacao` nulo → `dados_insuficientes`.
+   `eh_capital` → `capital`; `valor_texto` do item `filtro_regiao_cliente` em `dim_municipio.regioes_metropolitanas` → `regiao_atual_do_cliente` (**D-19**); `populacao` fora de **[50.000, 500.000]** → `fora_da_faixa`; qualquer um de `cresc_pop_aa_pct`, `pct_pop_60_mais`, `renda_mensal_por_pessoa_reais`, `densidade_hab_km2`, `populacao` nulo → `dados_insuficientes`.
    Parâmetros lidos de `gold.metodologia_ranking` (linhas `filtro_*` do perfil `proximidade`), não fixos no código.
-2. **Notas** (só elegíveis): `round(100 * percent_rank() over (order by <indicador>), 1)` para cada um dos 5 critérios (`crescimento`, `envelhecimento`, `renda`, `densidade`, `escala`).
+2. **Notas** (só elegíveis): `round(100 * percent_rank() over (order by <indicador>), 1)` para cada um dos 5 critérios (`crescimento`, `envelhecimento`, `renda`, `densidade`, `escala`). `nota_renda` usa `renda_mensal_por_pessoa_reais`, não o PIB.
 3. **Nota base** (perfil `proximidade`): `0.30*nota_crescimento + 0.20*nota_envelhecimento + 0.20*nota_renda + 0.15*nota_densidade + 0.15*nota_escala` (pesos lidos de `gold.metodologia_ranking`). Guardada **sem arredondar**: só a `nota_final` é arredondada.
 4. **Penalidade de diluição (D-15)**: `fator_penalidade = case when alerta_diluicao then 1 - <fator do item penalidade_diluicao> else 1 end` (hoje `1 - 0.10 = 0.90`); `nota_final = round(nota_base * fator_penalidade, 1)`. `alerta_diluicao` NULL → sem desconto.
 5. **Posições**: `rank() over (order by nota_final desc, populacao desc)` (nacional) e `... partition by uf_sigla` (estado). `posicao_sem_penalidade` = a mesma regra sem o fator: `round(nota_base, 1) desc, populacao desc`. Todas as posições comparam notas com 1 casa; o simulador do app deve fazer igual, arredondando o meio para cima (`Decimal` com `ROUND_HALF_UP`): o `round` do Python arredonda 82,25 para 82,2, e o banco, para 82,3.
 6. **Robustez**: `posicao_pesos_iguais` = mesma conta (com penalidade) usando os pesos do perfil `pesos_iguais` (0,20 cada).
-7. `alerta_diluicao` e `densidade_hab_km2` copiados de `indicadores_municipio` para exibição e para o simulador.
+7. `alerta_diluicao`, `pib_atipico` e `densidade_hab_km2` copiados de `indicadores_municipio` para exibição e para o simulador.
 8. Inelegíveis: notas, fator e posições `NULL`, motivo preenchido. **Elegibilidade não depende do alerta** (o alerta só ajusta a nota).
 
 ### 6.3 `gold.metodologia_ranking`
-Carga fixa (seed) com os critérios, pesos, filtros, o ajuste `penalidade_diluicao` (`item_tipo = 'ajuste'`, `fator = 0.10`, `principio = 'PN-02'`) e as justificativas do `prd.md` §5, **uma linha por (perfil, item)** para os perfis `proximidade` (oficial), `pesos_iguais` e `premium` (tabela do `prd.md` §5.5). Filtros e penalidade repetidos nos três perfis. Cada linha leva o `principio` de negócio de origem (PN-xx). `versao = 'v1.2'`. Mudou peso ou fator no PRD → muda aqui → muda `versao`.
+Carga fixa (seed) com os critérios, pesos, filtros, o ajuste `penalidade_diluicao` (`item_tipo = 'ajuste'`, `fator = 0.10`, `principio = 'PN-02'`) e as justificativas do `prd.md` §5, **uma linha por (perfil, item)** para os perfis `proximidade` (oficial), `pesos_iguais` e `premium` (tabela do `prd.md` §5.5). Filtros e penalidade repetidos nos três perfis. Cada linha leva o `principio` de negócio de origem (PN-xx). `versao = 'v1.3'`. O item `filtro_regiao_cliente` guarda a região em `valor_texto`, e o `aviso_pib_atipico` (`item_tipo = 'aviso'`), o limite em `valor_max`. Mudou peso ou fator no PRD → muda aqui → muda `versao`.
 
 ### 6.4 `gold.contexto_macro`
 | Coluna | Regra |
@@ -516,7 +530,7 @@ Depois de gravar na bronze: `select * from silver.fn_carregar_silver();` e `sele
 | P5 PIB pc acima da média da UF | indicadores_municipio | pib_pc_vs_media_uf | Município |
 | P6 Região que concentra o Top 50 | ranking_expansao | regiao_nome, posicao_nacional | Ranking (resumo) |
 | P7 Por que essa posição | ranking_expansao + metodologia_ranking | nota_*, peso, justificativa | Município / Como calculamos |
-| P8 Diluição de renda | indicadores_municipio + ranking_expansao | cresc_pop_aa_pct, cresc_pib_real_aa_pct, alerta_diluicao, fator_penalidade, posicao_sem_penalidade | Ranking (alerta) / Município |
+| P8 Diluição de renda | indicadores_municipio + ranking_expansao | cresc_pop_aa_pct, cresc_pib_real_aa_pct, alerta_diluicao, pib_atipico, pib_pc_vs_mediana_uf, fator_penalidade, posicao_sem_penalidade | Ranking (alerta) / Município |
 | P9 E se fosse premium? | ranking_expansao + metodologia_ranking | nota_* × pesos do perfil `premium`, alerta_diluicao × fator | Simulador de pesos |
 | P10 Selic | contexto_macro | selic_meta_fim_mes, selic_var_12m_pp | Cenário |
 | P11 Inflação geral e farma | contexto_macro | ipca_12m, ipca_farma_12m, spread_farma_vs_geral_pp | Cenário |
@@ -552,9 +566,9 @@ where g.municipio_id = 3509502;   -- Campinas-SP (troque à vontade)
 | Q1 | Municípios em `dim_municipio` | = nº de municípios da API de localidades (hoje 5.571) |
 | Q2 | Linhas de `populacao_estimada` no ano mais recente | ≥ 5.570 |
 | Q3 | Linhas de `pib_mil_reais` no ano mais recente | ≥ 5.569 |
-| Q4 | Elegíveis com os 5 critérios preenchidos | ≥ 99% |
-| Q5 | Soma dos pesos das linhas `criterio` em `metodologia_ranking`, **por perfil** | = 1,00 nos 3 perfis, com os **5 critérios** presentes; 1 linha `penalidade_diluicao` por perfil com `fator` entre 0 e 0,5; 1 linha `filtro_populacao` por perfil com mínimo < máximo |
-| Q6 | `pct_pop_60_mais` | entre 0 e 100; sem nulos entre elegíveis; média do Brasil a até 1 p.p. de 15,8% (60+ no Censo 2022: 32,1 de 203,1 milhões) |
+| Q4 | Elegíveis com os 5 critérios preenchidos | ≥ 99%; nenhuma capital nem município da região do cliente entre elas |
+| Q5 | Soma dos pesos das linhas `criterio` em `metodologia_ranking`, **por perfil** | = 1,00 nos 3 perfis, com os **5 critérios** presentes; 1 linha `penalidade_diluicao` por perfil com `fator` entre 0 e 0,5; 1 linha `filtro_populacao` por perfil com mínimo < máximo; 1 linha `aviso_pib_atipico` com limite; região do `filtro_regiao_cliente` com ≥ 39 municípios na silver (a lista do IBGE veio inteira) |
+| Q6 | `pct_pop_60_mais` | entre 0 e 100; sem nulos entre elegíveis; média do Brasil a até 1 p.p. de 15,8% (60+ no Censo 2022: 32,1 de 203,1 milhões). Renda média do Brasil, ponderada pela população, a até 1% de R$ 1.638: pega a troca pela mediana (R$ 1.046) ou por um só sexo |
 | Q7 | `nota_final` | entre 0 e 100; sem nulos entre elegíveis |
 | Q8 | Duplicados nas PKs da silver | 0 |
 | Q9 | `contexto_macro` desde 2020-01 e data do semáforo | 0 meses faltando ou sem dado (só o IPCA do último mês fechado pode faltar: sai perto do dia 10); variações de 12 meses e spread refeitos por outro caminho; `momento_expansao.data_referencia` com até 2 meses de atraso |
@@ -562,9 +576,9 @@ where g.municipio_id = 3509502;   -- Campinas-SP (troque à vontade)
 | Q11 | Reexecutar o pipeline | contagens idênticas (idempotência) |
 | Q12 | `area_km2` e `densidade_hab_km2` | > 0 para todos os municípios com Censo 2022, que são ≥ 5.570 |
 | Q13 | `ipca_acum_periodo_pct` | mesmo valor para todos os municípios (é nacional) e a até 0,1 p.p. do acumulado oficial: o `ipca_12m` de dezembro de cada ano do período, encadeado |
-| Q14 | Notas, alerta e penalidade | `nota_base` = soma de peso × nota; quem tem valor maior não tem nota menor; `alerta_diluicao` = população crescendo mais que o PIB real; `nota_final = round(nota_base * fator_penalidade, 1)` em 100% dos elegíveis; `fator_penalidade = 0,90` ⇔ `alerta_diluicao = true`. Refeito por outro caminho, não só relido |
+| Q14 | Notas, alerta e penalidade | `nota_base` = soma de peso × nota; quem tem valor maior não tem nota menor; `alerta_diluicao` = população crescendo mais que o PIB real; `nota_final = round(nota_base * fator_penalidade, 1)` em 100% dos elegíveis; `fator_penalidade = 0,90` ⇔ `alerta_diluicao = true`; `pib_atipico` com a mediana do estado refeita; `versao_metodologia` igual à da metodologia em vigor. Refeito por outro caminho, não só relido |
 | Q15 | Alcance do alerta (informativo, não bloqueia) | imprimir % de elegíveis com alerta, quantos do Top 10 a penalidade troca. (O peso do agro no PIB não é medido: a bronze só tem o PIB total.) Se o alerta pegar menos de 5% ou mais de 60% dos elegíveis, ou trocar > 3 do Top 10, **revisar com o squad** (PRD §5.3) |
-| Q16 | Municípios por ano em `populacao_estimada` e `pib_mil_reais`, em **todos** os anos | ≥ 5.570 linhas e ≥ 5.550 com valor por ano, sem ano faltando no meio (fora 2007, 2010, 2022 e 2023 da população, que o IBGE não publicou). Pega ano perdido ou pela metade, que Q2 e Q3 só veem no mais recente. E os 3 indicadores do Censo (população, 60+ e área) com ≥ 5.570 valores: sem eles, um estado sumiria do ranking |
+| Q16 | Municípios por ano em `populacao_estimada` e `pib_mil_reais`, em **todos** os anos | ≥ 5.570 linhas e ≥ 5.550 com valor por ano, sem ano faltando no meio (fora 2007, 2010, 2022 e 2023 da população, que o IBGE não publicou). Pega ano perdido ou pela metade, que Q2 e Q3 só veem no mais recente. E os 4 indicadores do Censo (população, 60+, área e renda) com ≥ 5.570 valores: sem eles, um estado sumiria do ranking |
 
 ---
 
@@ -598,14 +612,15 @@ where g.municipio_id = 3509502;   -- Campinas-SP (troque à vontade)
 | Página | Conteúdo | Pergunta |
 |---|---|---|
 | **Ranking** (início) | Cabeçalho com o semáforo do momento (leitura geral + 1 frase; em **Cautela**, dizer que a lista vale como prioridade para quando o momento virar); cartões: nº de elegíveis, #1 nacional, região com mais cidades no Top 50; filtros **Região**, **UF**, **faixa populacional**; tabela com posição, município, UF, nota final, as 5 notas (barras de progresso) e ⚠️ **−10%** quando houver **alerta de diluição**; gráfico de barras Top 10; frase "por quê" automática para o Top 5 (regra abaixo) | P1, P2, P3, P4, P6, P8 |
-| **Município** | Seleção de município; cartões população, densidade, PIB, PIB per capita (e comparação com a média da UF), crescimento da população × crescimento real do PIB, % 60+; notas por critério × peso; posição nacional e na UF; motivo se inelegível | P5, P7, P8 |
+| **Município** | Seleção de município; cartões população, densidade, renda das famílias, PIB, PIB per capita (e comparação com a média da UF), crescimento da população × crescimento real do PIB, % 60+; notas por critério × peso; posição nacional e na UF; motivo se inelegível | P5, P7, P8 |
 | **Simulador de pesos** | Botões com os perfis Proximidade (oficial), Pesos iguais e Premium (lidos de `gold.metodologia_ranking`) + sliders livres + chave **"Aplicar penalidade de diluição"** (ligada por padrão, fator lido da metodologia); recalcula a nota **no app** a partir das 5 notas da gold (soma ponderada, pesos normalizados para 100%, × fator quando há alerta e a chave está ligada) e mostra quantas cidades entram/saem do Top 10 em relação ao oficial | P8, P9 |
 | **Cenário econômico** | Semáforo com os 4 sinais e o texto; linhas: Selic (fim do mês), dólar (média do mês), IPCA 12m geral × farma (com o spread) | P10–P13 |
-| **Como calculamos** | Fator onde × fator quando; critérios, pesos, penalidade de diluição e justificativas (de `gold.metodologia_ranking`), filtros, fontes com códigos, datas de referência (ano da população, ano do PIB), última atualização (`bronze.log_execucao` → expor via view gold se necessário), limitações (PIB per capita ≠ renda; densidade municipal; janelas do alerta de diluição), teste de robustez com e sem penalidade. Citações do Datacast **só** de `docs/negocio/datacast_citacoes.md` | Transparência |
+| **Como calculamos** | Fator onde × fator quando; critérios, pesos, penalidade de diluição e justificativas (de `gold.metodologia_ranking`), filtros, fontes com códigos, datas de referência (ano da população, do PIB e da renda, `ano_renda`), nome da região do cliente (`valor_texto` do `filtro_regiao_cliente`), última atualização (`bronze.log_execucao` → expor via view gold se necessário), limitações (renda é média e de 2022; PIB atípico; densidade municipal; janelas do alerta de diluição), teste de robustez com e sem penalidade. Citações do Datacast **só** de `docs/negocio/datacast_citacoes.md` | Transparência |
 
 **Frase "por quê"** (Top 5 e tela Município), montada no app a partir da gold:
 - Os 2 critérios com maior nota, com o valor bruto em linguagem de negócio (ex.: *"cresce 2,1% ao ano (nota 96) e tem 1.850 hab./km² (nota 91)"*).
-- Se houver alerta: *"⚠️ população +X% a.a. e economia +Y% a.a. real: renda por habitante diluindo, nota −10%"*.
+- Se houver alerta: *"⚠️ população +X% a.a. e economia +Y% a.a. real: a economia por habitante está encolhendo, nota −10%"*.
+- Se houver `pib_atipico`: ℹ️ com a frase do `prd.md` §5.3.1, com o número de vezes lido de `valor_max` do item `aviso_pib_atipico`. Não muda a nota. Se for nulo, mostrar "sem dado", como no alerta.
 - Sem jargão ("percentil", "CAGR") na frase; o detalhe fica em "Como calculamos" (princípio PN-12).
 
 Regras do app:
@@ -735,7 +750,7 @@ streamlit run src/app/app.py
 | D-04 | PIB per capita com população do mesmo ano do PIB (média geométrica 2022–2024 para 2023) | PIB 2023 ÷ população 2026 | Evita misturar anos; quando o PIB 2024 sair, usa a estimativa 2024 direto |
 | D-05 | Marca d'água = último período na silver | Data da última execução | Reflete o dado realmente carregado |
 | D-06 | Bronze em tabela única com hash do payload | Uma tabela por endpoint | Simples, auditável, idempotente |
-| D-07 | Notas por percentil entre elegíveis | Min-máx | Robusto a valores extremos de PIB per capita |
+| D-07 | Notas por percentil entre elegíveis | Min-máx | Robusto a valores extremos de densidade, população e renda |
 | D-08 | Macro fora da nota municipal; vira semáforo | Somar macro na nota | Macro é igual para todos os municípios: não diferencia cidades |
 | D-09 | Histórico macro desde jan/2020 | Desde 2001 | A tabela 7060 do IPCA começa em 2020-01 |
 | D-10 | App lê só gold com usuário somente leitura | `service_role` | Segurança: nenhuma chave poderosa no app |
@@ -745,3 +760,6 @@ streamlit run src/app/app.py
 | D-14 | Três perfis de peso (proximidade, pesos iguais, premium) + simulador no app | Um único conjunto de pesos | Datacast (07:48–08:13): "o algoritmo tem que ser calibrado de forma específica para cada cliente"; responde a provocação "muita gente com renda baixa é oportunidade ou armadilha?" |
 | D-16 | **Dois alvos de banco** (`dev`, `oficial`) escolhidos só por variável de ambiente; migrations em `src/banco/sql/` (`V…` versionadas com checksum em `meta.migracoes`, `R…` repetíveis), todas idempotentes; escrita no oficial exige `--confirmar-oficial` | URL única no `.env`; usar o Supabase CLI (`supabase db push`) | O squad testa num projeto pessoal e entrega no projeto do grupo: a troca vira uma variável e um comando. O runner próprio não exige instalar o CLI nem vincular o projeto, e o controle por checksum impede editar migration já aplicada |
 | D-15 | Alerta de diluição **também reduz a nota**: `nota_final = nota_base × 0,90` quando há alerta; fator em `gold.metodologia_ranking`, vale nos 3 perfis; `nota_base` e `posicao_sem_penalidade` guardadas | (a) Só mostrar o alerta; (b) excluir a cidade; (c) desconto proporcional à diferença entre os crescimentos | Decisão do squad (13/12). (a) deixaria o critério crescimento (30%) premiar a cidade que dilui renda, o erro da história do Datacast; (b) é duro demais para um indicador com janelas diferentes; (c) é mais difícil de explicar ao diretor e sensível a ruído. 10% fixo é simples, calibrável e auditável (Q14, Q15) |
+| D-17 | **Poder de compra = renda domiciliar mensal por pessoa, média (Censo 2022, IBGE 10295 var 13431)**, no lugar do PIB per capita | (a) PIB per capita limitado no percentil 90; (b) valor adicionado sem indústria (5938 var 498 − 517); (c) excluir PIB per capita > 3× a mediana da UF; (d) a mediana da renda (var 13534) | T08. O PIB de petróleo e mineração não chega ao morador: Maricá tinha a 2ª maior nota de renda, e a renda das famílias dela é a 204ª entre 634. (a) deixa Maricá em 2º e é o plano B; (b) não corrige e só existe até 2021; (c) corte arbitrário que tira 43 cidades. Custo: com pesos iguais ficam 6 das 10, abaixo dos 7 do PRD §5.5; o app explica, e os pesos não mudam |
+| D-18 | Aviso `pib_atipico` (PIB per capita > 3× a mediana da UF) na tela, **sem mudar a nota** | Desconto na nota; trocar o PIB do alerta por outro dado | O alerta de diluição depende do PIB e fica cego nessas cidades. Não há outro dado anual por município nas duas APIs |
+| D-19 | Municípios da região do cliente fora (`regiao_atual_do_cliente`), com a lista da API de localidades e o nome da região em `gold.metodologia_ranking.valor_texto` | Lista fixa de 39 códigos no SQL | Rastreável até a bronze; para outro cliente, troca-se só o nome. Região inexistente para a carga, em vez de não excluir ninguém |

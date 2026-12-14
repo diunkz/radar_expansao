@@ -25,9 +25,10 @@ PERIODOS = {
     "5938": [str(ano) for ano in range(2002, 2024)],
     "4714": ["2022"],
     "9514": ["2022"],
+    "10295": ["2022"],
     "7060": MESES,
 }
-TOTAL_DE_RESPOSTAS = 3 + 22 + 22 + 1 + 27 + 7 + 14
+TOTAL_DE_RESPOSTAS = 4 + 22 + 22 + 1 + 27 + 1 + 7 + 14
 
 
 class SessaoFalsa:
@@ -129,13 +130,28 @@ def test_series_do_catalogo_iguais_ao_spec():
     assert set(SERIES_BCB) == set(re.findall(r"`/dados/serie/bcdata\.sgs\.(\d+)/dados`", spec))
 
 
+def test_tabelas_do_catalogo_iguais_ao_spec():
+    """Uma variável ou categoria trocada traria 5.570 valores errados com cara de certos."""
+    secao = (RAIZ / "spec.md").read_text(encoding="utf-8").split("### 3.1 IBGE")[1].split("### 3.2")[0]
+    secao = secao.replace("\\|", "|")
+    no_spec = {
+        codigo: (variaveis, set(re.findall(r"classificacao=([^`]+)`", resto)))
+        for codigo, variaveis, resto in re.findall(
+            r"/agregados/(\d+)/periodos/[^/]+/variaveis/([\d|]+)`(.*)", secao
+        )
+    }
+    assert no_spec == {
+        x.codigo: (x.variaveis, {x.classificacao} if x.classificacao else set()) for x in AGREGADOS.values()
+    }
+
+
 # --- carga completa -------------------------------------------------------------------------------
 
 
 def test_carga_completa_pede_tudo_uma_vez_e_repetir_nao_duplica(banco_falso):
     lote, sessao = carregar()
-    assert lote.qtd_respostas_novas == len(banco_falso["respostas"]) == TOTAL_DE_RESPOSTAS == 96
-    assert lote.qtd_chamadas == len(sessao.urls) == len(set(sessao.urls)) == 96 + len(AGREGADOS)
+    assert lote.qtd_respostas_novas == len(banco_falso["respostas"]) == TOTAL_DE_RESPOSTAS == 98
+    assert lote.qtd_chamadas == len(sessao.urls) == len(set(sessao.urls)) == 98 + len(AGREGADOS)
     assert not any(url.endswith("/periodos") for url, _ in banco_falso["respostas"])
     assert not any("periodos/all" in url for url in sessao.urls)
 
@@ -193,8 +209,8 @@ def test_falha_em_um_item_nao_para_os_outros_e_o_lote_fecha_como_erro(banco_fals
         carregar(lambda url: (500, "{}") if "/9514/" in url and "N3[35]" in url else None)
     assert len(banco_falso["respostas"]) == TOTAL_DE_RESPOSTAS - 1
     fechamento = banco_falso["fechamentos"][-1]
-    assert (fechamento["status"], fechamento["qtd_respostas_novas"]) == ("erro", 95)
-    assert fechamento["qtd_chamadas"] == 96 + len(AGREGADOS) + 2  # as 2 repetições da UF 35
+    assert (fechamento["status"], fechamento["qtd_respostas_novas"]) == ("erro", 97)
+    assert fechamento["qtd_chamadas"] == 98 + len(AGREGADOS) + 2  # as 2 repetições da UF 35
 
 
 def test_lista_de_periodos_com_erro_nao_para_os_outros_agregados(banco_falso):

@@ -35,7 +35,8 @@ def test_s6_soma_as_9_faixas_do_catalogo_sem_o_total():
     funcao = sem_comentarios(sql_de("R20__fn_carregar_silver.sql"))
     faixas = re.search(r"categorias->>'287' in \(([^)]*)\)", funcao)[1]
     assert re.findall(r"\d+", faixas) == IDADES_60_MAIS_E_TOTAL.split(",")[1:]
-    assert "when count(valor) = 9 then sum(valor)" in funcao
+    assert "when agregado = 9514 and count(valor) = 9 then sum(valor)" in funcao
+    assert "when agregado <> 9514 and count(*) = 1 then min(valor)" in funcao  # categoria misturada vira nulo
 
 
 def test_s8_usa_a_data_de_sao_paulo():

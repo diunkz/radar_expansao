@@ -19,22 +19,25 @@ declare
   v_ano_pop     smallint;
   v_ano_censo   smallint;
   v_ano_pib     smallint;
+  v_ano_renda   smallint;
   v_ano_base    smallint;
   v_ano_depois  smallint;   -- primeira estimativa depois do PIB, para a população do ano do PIB
   v_meses_ipca  bigint;
   v_ipca        numeric;
+  v_pib_atipico numeric;    -- quantas vezes a mediana do estado
 begin
   perform pg_advisory_xact_lock(hashtext('gold.fn_carregar_gold'));
 
   -- Os anos vêm do dado, nunca fixos no código.
   select max(f.ano) filter (where f.indicador_id = 'populacao_estimada'),
          max(f.ano) filter (where f.indicador_id = 'populacao_censo'),
-         max(f.ano) filter (where f.indicador_id = 'pib_mil_reais')
-    into v_ano_pop, v_ano_censo, v_ano_pib
+         max(f.ano) filter (where f.indicador_id = 'pib_mil_reais'),
+         max(f.ano) filter (where f.indicador_id = 'renda_mensal_por_pessoa_censo')
+    into v_ano_pop, v_ano_censo, v_ano_pib, v_ano_renda
   from silver.fato_indicador_municipal f
   where f.valor is not null;
-  if v_ano_pop is null or v_ano_censo is null or v_ano_pib is null then
-    raise exception 'A silver não tem população, Censo ou PIB. Rode a carga da silver antes da gold.';
+  if v_ano_pop is null or v_ano_censo is null or v_ano_pib is null or v_ano_renda is null then
+    raise exception 'A silver não tem população, Censo, PIB ou renda. Rode a carga completa (--modo backfill).';
   end if;
   v_ano_base := v_ano_pib - c_anos_crescimento;
   select min(f.ano) into v_ano_depois
@@ -67,6 +70,20 @@ begin
   then
     raise exception 'A gold.metodologia_ranking está sem peso, faixa de população ou penalidade.';
   end if;
+  select t.valor_max into v_pib_atipico from gold.metodologia_ranking t
+  where t.perfil = 'proximidade' and t.item_id = 'aviso_pib_atipico';
+  if v_pib_atipico is null then
+    raise exception 'A gold.metodologia_ranking está sem o limite do aviso de PIB atípico.';
+  end if;
+  -- Nome de região escrito errado não excluiria ninguém, e o ranking sairia sem avisar.
+  if not exists (
+       select 1
+       from gold.metodologia_ranking t
+       join silver.dim_municipio m on t.valor_texto = any (m.regioes_metropolitanas)
+       where t.perfil = 'proximidade' and t.item_id = 'filtro_regiao_cliente' and not m.eh_capital)
+  then
+    raise exception 'A região do cliente em gold.metodologia_ranking não existe na lista do IBGE.';
+  end if;
 
   truncate gold.indicadores_municipio, gold.ranking_expansao, gold.contexto_macro, gold.momento_expansao;
 
@@ -83,7 +100,8 @@ begin
       max(f.valor) filter (where f.indicador_id = 'populacao_60_mais_censo' and f.ano = v_ano_censo) as idosos,
       max(f.valor) filter (where f.indicador_id = 'area_km2' and f.ano = v_ano_censo)              as area,
       max(f.valor) filter (where f.indicador_id = 'pib_mil_reais' and f.ano = v_ano_pib)           as pib,
-      max(f.valor) filter (where f.indicador_id = 'pib_mil_reais' and f.ano = v_ano_base)          as pib_base
+      max(f.valor) filter (where f.indicador_id = 'pib_mil_reais' and f.ano = v_ano_base)          as pib_base,
+      max(f.valor) filter (where f.indicador_id = 'renda_mensal_por_pessoa_censo' and f.ano = v_ano_renda) as renda
     from silver.fato_indicador_municipal f
     group by f.municipio_id
   ),
@@ -106,6 +124,16 @@ begin
       end as cresc_pib_real_aa
     from valores v
   ),
+  por_pessoa as (
+    select c.municipio_id, c.pib * 1000 / nullif(c.populacao_ref_pib, 0) as pib_pc
+    from contas c
+  ),
+  medianas as (
+    select m.uf_id, percentile_cont(0.5) within group (order by p.pib_pc)::numeric as pib_pc
+    from por_pessoa p
+    join silver.dim_municipio m on m.municipio_id = p.municipio_id
+    group by m.uf_id
+  ),
   gravadas as (
     insert into gold.indicadores_municipio
       (municipio_id, municipio_nome, uf_sigla, uf_nome, regiao_nome, eh_capital,
@@ -113,14 +141,14 @@ begin
        area_km2, densidade_hab_km2,
        ano_pib, pib_mil_reais, populacao_ref_pib, pib_per_capita_reais, pib_pc_vs_media_uf,
        ano_pib_base, pib_mil_reais_base, ipca_acum_periodo_pct, cresc_pib_real_aa_pct,
-       alerta_diluicao, pct_pop_60_mais, faixa_populacional)
+       alerta_diluicao, pct_pop_60_mais, faixa_populacional,
+       ano_renda, renda_mensal_por_pessoa_reais, pib_pc_vs_mediana_uf, pib_atipico)
     select
       m.municipio_id, m.municipio_nome, u.uf_sigla, u.uf_nome, r.regiao_nome, m.eh_capital,
       v_ano_pop, c.populacao, c.censo, c.cresc_pop_aa, (c.populacao / nullif(c.censo, 0) - 1) * 100,
       c.area, c.populacao / nullif(c.area, 0),
-      v_ano_pib, c.pib, c.populacao_ref_pib, c.pib * 1000 / nullif(c.populacao_ref_pib, 0),
-      (c.pib * 1000 / nullif(c.populacao_ref_pib, 0))
-        / nullif(avg(c.pib * 1000 / nullif(c.populacao_ref_pib, 0)) over (partition by u.uf_id), 0),
+      v_ano_pib, c.pib, c.populacao_ref_pib, p.pib_pc,
+      p.pib_pc / nullif(avg(p.pib_pc) over (partition by u.uf_id), 0),
       v_ano_base, c.pib_base, v_ipca, c.cresc_pib_real_aa,
       c.cresc_pop_aa > c.cresc_pib_real_aa,   -- nulo se faltar um dos dois
       c.idosos / nullif(c.censo, 0) * 100,
@@ -130,11 +158,14 @@ begin
         when c.populacao <  250000 then '100–250 mil'
         when c.populacao <= 500000 then '250–500 mil'
         when c.populacao >  500000 then '>500 mil'
-      end
+      end,
+      v_ano_renda, c.renda, p.pib_pc / nullif(d.pib_pc, 0), p.pib_pc / nullif(d.pib_pc, 0) > v_pib_atipico
     from silver.dim_municipio m
     join silver.dim_uf u on u.uf_id = m.uf_id
     join silver.dim_regiao r on r.regiao_id = u.regiao_id
     left join contas c on c.municipio_id = m.municipio_id
+    left join por_pessoa p on p.municipio_id = m.municipio_id
+    left join medianas d on d.uf_id = m.uf_id
     returning 1
   )
   select count(*) into linhas from gravadas;
@@ -154,11 +185,12 @@ begin
     group by t.perfil
   ),
   regra as (
-    -- Filtro de população, penalidade e versão do perfil oficial.
+    -- Filtros, penalidade e versão do perfil oficial.
     select
       max(t.valor_min) filter (where t.item_id = 'filtro_populacao')  as populacao_min,
       max(t.valor_max) filter (where t.item_id = 'filtro_populacao')  as populacao_max,
       max(t.fator)     filter (where t.item_id = 'penalidade_diluicao') as penalidade,
+      max(t.valor_texto) filter (where t.item_id = 'filtro_regiao_cliente') as regiao_do_cliente,
       max(t.versao)                                                   as versao
     from gold.metodologia_ranking t
     where t.perfil = 'proximidade'
@@ -169,11 +201,13 @@ begin
       i.*, g.penalidade, g.versao,
       case
         when i.eh_capital then 'capital'
+        when g.regiao_do_cliente = any (m.regioes_metropolitanas) then 'regiao_atual_do_cliente'
         when i.populacao < g.populacao_min or i.populacao > g.populacao_max then 'fora_da_faixa'
-        when i.cresc_pop_aa_pct is null or i.pct_pop_60_mais is null or i.pib_per_capita_reais is null
+        when i.cresc_pop_aa_pct is null or i.pct_pop_60_mais is null or i.renda_mensal_por_pessoa_reais is null
           or i.densidade_hab_km2 is null or i.populacao is null then 'dados_insuficientes'
       end as motivo
     from gold.indicadores_municipio i
+    join silver.dim_municipio m on m.municipio_id = i.municipio_id
     cross join regra g
   ),
   notas as (
@@ -182,7 +216,7 @@ begin
       a.municipio_id, a.uf_sigla, a.populacao,
       round((100 * percent_rank() over (order by a.cresc_pop_aa_pct))::numeric, 1)     as crescimento,
       round((100 * percent_rank() over (order by a.pct_pop_60_mais))::numeric, 1)      as envelhecimento,
-      round((100 * percent_rank() over (order by a.pib_per_capita_reais))::numeric, 1) as renda,
+      round((100 * percent_rank() over (order by a.renda_mensal_por_pessoa_reais))::numeric, 1) as renda,
       round((100 * percent_rank() over (order by a.densidade_hab_km2))::numeric, 1)    as densidade,
       round((100 * percent_rank() over (order by a.populacao))::numeric, 1)            as escala,
       case when a.alerta_diluicao then 1 - a.penalidade else 1 end                     as fator
@@ -220,14 +254,14 @@ begin
        nota_base, fator_penalidade, nota_final,
        posicao_nacional, posicao_uf, posicao_pesos_iguais, posicao_sem_penalidade,
        populacao, cresc_pop_aa_pct, pct_pop_60_mais, pib_per_capita_reais, densidade_hab_km2,
-       alerta_diluicao, versao_metodologia)
+       alerta_diluicao, versao_metodologia, renda_mensal_por_pessoa_reais, pib_atipico)
     select
       a.municipio_id, a.municipio_nome, a.uf_sigla, a.regiao_nome, a.motivo is null, a.motivo,
       p.crescimento, p.envelhecimento, p.renda, p.densidade, p.escala,
       p.base_oficial, p.fator, p.nota_final,
       p.nacional, p.na_uf, p.com_pesos_iguais, p.sem_penalidade,
       a.populacao, a.cresc_pop_aa_pct, a.pct_pop_60_mais, a.pib_per_capita_reais, a.densidade_hab_km2,
-      a.alerta_diluicao, a.versao
+      a.alerta_diluicao, a.versao, a.renda_mensal_por_pessoa_reais, a.pib_atipico
     from avaliadas a
     left join posicoes p on p.municipio_id = a.municipio_id
     returning 1
