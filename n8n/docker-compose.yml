@@ -1,0 +1,19 @@
+# n8n local (spec §11): teste da T11 e plano B se o n8n Cloud falhar. Passo a passo em n8n/README.md.
+# Aqui não vai senha: a credencial do banco é digitada na tela do n8n e fica, cifrada, no volume.
+name: radar-n8n
+
+services:
+  n8n:
+    image: n8nio/n8n:3.5.6
+    container_name: radar-n8n
+    ports:
+      - "127.0.0.1:5678:5678" # só esta máquina acessa
+    environment:
+      GENERIC_TIMEZONE: America/Sao_Paulo # fuso do agendamento
+      TZ: America/Sao_Paulo
+      N8N_DIAGNOSTICS_ENABLED: "false"
+    volumes:
+      - dados_n8n:/home/node/.n8n # usuário, credencial, workflows e a chave que cifra a credencial
+
+volumes:
+  dados_n8n:
