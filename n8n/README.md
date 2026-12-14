@@ -39,7 +39,12 @@ No n8n, crie uma credencial do tipo **Postgres** com o nome exato **Supabase Rad
 | CA Certificate | o conteúdo inteiro do certificado baixado |
 | Port | `5432` |
 
-Salve e confira se o teste de conexão passou. Sem o certificado, a conexão é recusada: o Supabase assina com uma autoridade própria. Não ligue **Ignore SSL Issues** para contornar isso, porque o n8n deixaria de conferir com quem está falando.
+Salve e confira se o teste de conexão passou. Sem o certificado, a conexão é recusada: o Supabase assina com uma autoridade própria.
+
+| Banco | Como conectar |
+|---|---|
+| **dev** (hoje) | Com **Ignore SSL Issues** ligado e sem certificado. A conexão é cifrada, mas o n8n não confere com quem está falando. Aceito só aqui, para o teste |
+| **oficial** | **Ignore SSL Issues** desligado e o certificado (CA) do Supabase colado, como na tabela acima. Ajustar na troca do D5 (`docs/AMBIENTES.md` §3) |
 
 Host, usuário e senha nunca vão para o Git, nem em print.
 

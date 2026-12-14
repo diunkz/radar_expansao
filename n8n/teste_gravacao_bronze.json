@@ -26,6 +26,12 @@
         "operation": "executeQuery",
         "query": "insert into bronze.log_execucao (lote_id, origem) values (gen_random_uuid(), 'n8n') returning lote_id;",
         "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "yXscIhWVn2Kddg5i",
+          "name": "Supabase Radar"
+        }
       }
     },
     {
@@ -103,7 +109,13 @@
           "queryReplacement": "={{ [$json.fonte, $json.endpoint, JSON.stringify($json.parametros), $json.url, $json.payload, $('Abrir lote').first().json.lote_id] }}"
         }
       },
-      "onError": "continueErrorOutput"
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "postgres": {
+          "id": "yXscIhWVn2Kddg5i",
+          "name": "Supabase Radar"
+        }
+      }
     },
     {
       "id": "92915598-21c8-4a7f-bf2d-8f8f9674b8e6",
@@ -120,6 +132,12 @@
         "query": "update bronze.log_execucao\nset finalizado_em = now(), status = 'sucesso', qtd_chamadas = 1, qtd_respostas_novas = $1::int\nwhere lote_id = $2::uuid\nreturning lote_id, status, qtd_respostas_novas;",
         "options": {
           "queryReplacement": "={{ [$json.linhas_novas, $('Abrir lote').first().json.lote_id] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "yXscIhWVn2Kddg5i",
+          "name": "Supabase Radar"
         }
       }
     },
@@ -138,6 +156,12 @@
         "query": "update bronze.log_execucao\nset finalizado_em = now(), status = 'erro', qtd_chamadas = 1, mensagem = left($1::text, 500)\nwhere lote_id = $2::uuid\nreturning lote_id, status, mensagem;",
         "options": {
           "queryReplacement": "={{ [String($json.error?.message ?? $json.error ?? 'Falha sem mensagem'), $('Abrir lote').first().json.lote_id] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "yXscIhWVn2Kddg5i",
+          "name": "Supabase Radar"
         }
       }
     },
