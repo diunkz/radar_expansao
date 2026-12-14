@@ -1,7 +1,7 @@
 # AGENTS — Regras de desenvolvimento com IA
 
 **Projeto:** Radar de Expansão — rede de farmácias | São Paulo  
-**Versão:** 1.2 | **Data:** 14/12/2026
+**Versão:** 1.3 | **Data:** 14/12/2026
 
 ## 1. Contexto obrigatório
 
@@ -35,7 +35,7 @@ O arquivo `drop_bronze.py` é **expressamente proibido** neste repositório.
 1. Dizer qual **etapa e objetivo** será executado, arquivos afetados e como validar.
 2. Conferir `prd.md` e `spec.md` antes de implementar; apontar incoerências e pendências sem decidir pelo time.
 3. Fazer somente mudanças da tarefa, preservando trabalho de outros colaboradores.
-4. Ao depender de informação de API não testada, usar exatamente **[A CONFIRMAR — Etapa 2]**, registrar em decisões pendentes e **não inventar** agregados, variáveis, anos, limites, unidades ou resultados.
+4. Ao depender de informação de API não testada, usar exatamente **[A CONFIRMAR — Etapa 2]**, registrar em decisões pendentes e **não inventar** agregados, variáveis, anos, limites, unidades ou resultados. Quando a informação **já tiver sido testada** (nesta ou em outra branch do time), marcar com ✅ e citar a evidência: branch, arquivo, commit e data do teste.
 5. Reaproveitar da Fase 1 a organização de `main.py`, `carga_bronze.py`, `carga_silver.py`, `carga_gold.py`, `correcao_texto.py`, `test_silver.py`, `test_gold.py`, `CHAVES_POR_TABELA` e `CONVERSAO_TIPOS`, aplicando as mudanças documentadas na SPEC.
 6. Persistir cada resposta da API na Bronze assim que recebida, por lotes; preferir inserção em lote a operação linha a linha e nunca juntar todas as respostas em memória.
 7. Silver: usar `UPSERT (INSERT ... ON CONFLICT)` com chaves de `CHAVES_POR_TABELA`, sem recriar as tabelas a cada execução.
@@ -88,3 +88,4 @@ Objetivo implementado, requisitos e pendências revisados, evidência real de va
 
 - **v1.1 — 14/12/2026:** reforça regras da Bronze histórica, controle e hash, reaproveitamento seguro da Fase 1, `UPSERT` Silver, Gold transacional, fonte única de parâmetros, nomes `nota_*`, calendário, fontes pendentes e validação do ranking. (D1–D11; Incoerências 1–4)
 - **v1.2 — 14/12/2026:** consolida parâmetros de rede, recaptura e recálculo na fonte única; fixa o gatilho de atualização Silver/Gold e o teste de reprodutibilidade forçada. (A3–A4)
+- **v1.3 — 14/12/2026:** permite incorporar resultados de API já testados em outra branch do time, desde que marcados com ✅ e com a evidência citada (branch, arquivo, commit e data).

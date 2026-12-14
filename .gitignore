@@ -1,0 +1,53 @@
+
+# ========================================
+# RADAR DE EXPANSÃO - GITIGNORE
+# ========================================
+
+# 1. Credenciais e variáveis de ambiente
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+credentials.json
+*.pem
+
+# 2. Ambientes virtuais Python
+.venv/
+venv/
+env/
+
+# 3. Cache e arquivos temporários Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# 4. Jupyter Notebook
+.ipynb_checkpoints/
+
+# 5. Arquivos temporários do sistema
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+
+# 6. Configurações locais de IDE
+.vscode/
+.idea/
+
+# 7. Logs de execução
+*.log
+logs/
+
+# 8. Dados locais de processamento
+data/raw/
+data/interim/
+data/processed/
+
+# 9. Bancos de dados locais
+*.sqlite
+*.sqlite3
+
+# 10. Arquivos temporários do Supabase
+supabase/.temp/

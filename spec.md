@@ -1,6 +1,6 @@
 # SPEC — Arquitetura técnica | Radar de Expansão
 
-**Versão:** 1.2 (proposta para implementação)  
+**Versão:** 1.3 (proposta para implementação)  
 **Data:** 14/12/2026  
 **Referência:** [`prd.md`](prd.md)  
 **Recorte:** São Paulo (IBGE UF 35), rede de farmácias
@@ -32,7 +32,7 @@ A arquitetura usa **camadas lógicas de Lakehouse dentro de um PostgreSQL**; nã
 
 ## 3. APIs, endpoints e parâmetros
 
-> **Etapa 1: planejamento.** Os códigos informados vieram do briefing. Metadados, limites efetivos, variáveis adicionais, unidades e períodos devem ser testados na Etapa 2. Não há APIs validadas nesta versão.
+> **Etapa 1: planejamento.** Os códigos informados vieram do briefing. Metadados, limites efetivos, variáveis adicionais, unidades e períodos devem ser testados na Etapa 2. Exceções marcadas com ✅: testado em 13/12/2026 na branch `feat/radar-v1.2` (`docs/REFERENCIA_APIS.md`, commit `c74afb5`); nesta linha, valem como contrato e serão repetidas como teste de fumaça na Etapa 2.
 
 | Recurso | Método e endpoint planejado | Parâmetros/uso |
 |---|---|---|
@@ -41,15 +41,15 @@ A arquitetura usa **camadas lógicas de Lakehouse dentro de um PostgreSQL**; nã
 | Regiões intermediárias / imediatas | API Localidades do IBGE — rota e vínculo **[A CONFIRMAR — Etapa 2]** | Popular `silver.dim_regiao_intermediaria`, `silver.dim_regiao_imediata` |
 | Períodos de estimativa populacional | `GET https://servicodados.ibge.gov.br/api/v3/agregados/6579/periodos` | Encontrar estimativa válida mais recente **posterior a 2022** |
 | Estimativa de população | `GET https://servicodados.ibge.gov.br/api/v3/agregados/6579/periodos/{ano}/variaveis/9324` | `localidades=N6[lista_de_codigos_ibge]`; parâmetro a testar |
-| Censo 2022 municipal | `GET https://servicodados.ibge.gov.br/api/v3/agregados/{agregado_censo}/periodos/2022/variaveis/{variavel_censo}` | Agregado, variável e parâmetros **[A CONFIRMAR — Etapa 2]** |
+| Censo 2022 municipal ✅ | `GET https://servicodados.ibge.gov.br/api/v3/agregados/4714/periodos/2022/variaveis/93\|6318\|614` | `localidades=N6[all]`; **1 chamada** (≈ 2 MB, ≈ 14 s, testada). Variável **93** = população residente (pessoas), usada em `populacao_censo_2022`; 6318 (área, km²) e 614 (densidade) vêm na mesma resposta e ficam só na Bronze. Recorte UF 35 na Silver |
 | Períodos de PIB/VA | `GET https://servicodados.ibge.gov.br/api/v3/agregados/5938/periodos` | Descobrir último período válido publicado |
 | PIB municipal | `GET https://servicodados.ibge.gov.br/api/v3/agregados/5938/periodos/{ano}/variaveis/37` | PIB total; `localidades=N6[lista_de_codigos_ibge]`, unidade conforme briefing |
 | VA total / indústria / serviços | `GET https://servicodados.ibge.gov.br/api/v3/agregados/5938/periodos/{ano}/variaveis/{variavel_va}` | IDs, disponibilidade e unidades **[A CONFIRMAR — Etapa 2]** |
 | Períodos de IPCA | `GET https://servicodados.ibge.gov.br/api/v3/agregados/7060/periodos` | Selecionar meses fechados da janela macro |
 | IPCA Brasil — mensal | `GET https://servicodados.ibge.gov.br/api/v3/agregados/7060/periodos/{AAAAMM}/variaveis/63` | `localidades=N1[all]`; verificar resposta |
 | IPCA Brasil — 12 meses | `GET https://servicodados.ibge.gov.br/api/v3/agregados/7060/periodos/{AAAAMM}/variaveis/{variavel_ipca_12m}` | Variável **[A CONFIRMAR — Etapa 2]** |
-| Selic meta | `GET https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados` | `formato=json`, `dataInicial=DD/MM/AAAA`, `dataFinal=DD/MM/AAAA` |
-| Câmbio dólar | `GET https://api.bcb.gov.br/dados/serie/bcdata.sgs.10813/dados` | Mesmos parâmetros SGS; compra ou venda **[A CONFIRMAR — Etapa 2]** |
+| Selic meta ✅ | `GET https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados` | `formato=json`, `dataInicial=DD/MM/AAAA`, `dataFinal=DD/MM/AAAA`. A resposta traz **datas futuras** até a próxima reunião do Copom (teste: 01/11/2026–31/01/2027 → última data 27/01/2027); tratamento na regra Bronze → Silver 7 |
+| Câmbio dólar ✅ | `GET https://api.bcb.gov.br/dados/serie/bcdata.sgs.10813/dados` | Mesmos parâmetros SGS; cotação de **compra**, R$/US$ (teste: 5,7401 em 11/12/2026, contra 5,7407 da série 1, venda) |
 
 **Estratégia de lotes:** descobrir municípios via Localidades, fracionar consultas municipais por indicador, período e grupos configuráveis de códigos; em caso de timeout/erro de volume, reduzir o tamanho. Valores operacionais iniciais em `config/parametros.py`: `TIMEOUT_REQUISICAO_S = 30`, `MAX_TENTATIVAS = 3` (espera progressiva para HTTP 429, 5xx e timeout) e `TAMANHO_LOTE_IBGE = 50` códigos de município por requisição e período. São **valores de partida, a ajustar com base nos testes da Etapa 2**, não limites conhecidos das APIs. Registrar falhas definitivas. Para BCB, usar datas obrigatórias, intervalos dentro do limite indicado no briefing, sem solicitar período maior do que o suportado.
 
@@ -116,7 +116,7 @@ Tipos e nomes são o contrato inicial da implementação; alterações devem atu
 4. PIB do agregado 5938: usar unidade original do briefing (mil R$), converter **uma única vez para BRL** na fato municipal. Para variáveis de VA, verificar unidade **[A CONFIRMAR — Etapa 2]** antes de converter; `valor` usa `NUMERIC`, sem conversão silenciosa.
 5. Censo 2022 e estimativas são indicadores distintos; a regra de crescimento é `Censo 2022 → estimativa posterior válida`. Nunca atravessar o Censo combinando estimativas de bases diferentes.
 6. Preservar `nome_municipio` como recebido (com acentos) para exibição; gerar `nome_normalizado` em maiúsculas e sem acentos exclusivamente para busca e junção.
-7. Preservar observações diárias reais do câmbio e publicações da Selic por data; guardar IPCA com referência no início do mês, sem inventar observações em dias faltantes.
+7. Preservar observações diárias reais do câmbio e publicações da Selic por data; guardar IPCA com referência no início do mês, sem inventar observações em dias faltantes. **Selic (SGS 432):** a Bronze guarda a resposta como veio, inclusive datas futuras; a Silver só aceita `data_ref <= (now() AT TIME ZONE 'America/Sao_Paulo')::date` (o banco opera em UTC: depois das 21h em São Paulo, `current_date` já é o dia seguinte).
 8. Deduplicar/atualizar por `UPSERT (INSERT ... ON CONFLICT)`: as chaves específicas de cada tabela vêm exclusivamente de `CHAVES_POR_TABELA`, com precedência do `bronze_id` mais recente para fatos revisados. Reaproveitar `CONVERSAO_TIPOS` para mapeamentos compatíveis com PostgreSQL, tratando identificadores como `TEXT` e valores como `NUMERIC`.
 
 ### 4.3. Gold: consumo
@@ -154,7 +154,7 @@ Notas: `PERCENT_RANK() OVER (ORDER BY valor) * 100`, entre municípios elegívei
 **`gold.contexto_macro`** — uma linha por mês com `mes_referencia DATE PRIMARY KEY`, `mes_completo BOOLEAN NOT NULL`, `selic_media_mes_pct_aa NUMERIC`, `selic_fim_mes_pct_aa NUMERIC`, `cambio_medio_mes NUMERIC`, `ipca_mes_pct NUMERIC`, `ipca_12m_pct NUMERIC`, `juro_real_aprox_pct_aa NUMERIC`, `atualizado_em TIMESTAMPTZ`.
 
 - **Janela:** 36 meses civis até o último mês fechado, inclusive; mês corrente jamais entra nas agregações mensais. As linhas publicadas devem ter `mes_completo = true`.
-- **Câmbio:** média aritmética das observações diárias válidas do mês; não fabricar cotações nos dias sem observação. Confirmar o rótulo compra/venda da SGS 10813 **[A CONFIRMAR — Etapa 2]**.
+- **Câmbio:** média aritmética das observações diárias válidas do mês da SGS 10813 (cotação de **compra**, R$/US$); não fabricar cotações nos dias sem observação. Rotular no painel como "dólar comercial — compra".
 - **Selic:** média das observações disponíveis no mês e último valor válido até o fim do mês para `selic_fim_mes_pct_aa`. Confirmar comportamento quando a série não apresentar observação no mês **[A CONFIRMAR — Etapa 2]**; não presumir periodicidade diária de alteração da meta.
 - **Inflação/juro:** IPCA mensal e IPCA acumulado 12 meses (variável **[A CONFIRMAR — Etapa 2]**). `juro_real_aprox_pct_aa = selic_fim_mes_pct_aa − ipca_12m_pct`, como **aproximação por diferença de taxas**, não juro real exato.
 - **Interpretação:** cenário macro é **nacional, informativo**, e não alimenta `nota_final`.
@@ -224,21 +224,25 @@ O arquivo `config/parametros.py` está **previsto**, não foi implementado na Et
 - **Robustez:** cenários de `gold.ranking_sensibilidade` coerentes; `vezes_top10` e `classificacao_robustez` verificáveis em todos os seis cenários; exclusão somente com alerta verdadeiro, alerta nulo mantido, notas recalculadas entre remanescentes, `posicao_cenario` e `nota_final_cenario` nulas nos excluídos; excluídos contam como fora do top 10.
 - **Spearman (Etapa 5):** calcular correlações pareadas das notas nos elegíveis, documentando sinal e magnitude; se `|rho| > 0,7`, registrar risco de contagem dupla, sem ajuste automático de peso.
 - **Reprodutibilidade:** duas execuções seguidas com `FORCAR_RECALCULO` ativo e sem dado novo produzem o mesmo top 10, as mesmas notas e as mesmas posições; carga Silver idempotente; substituição Gold é atômica e não derruba objetos persistentes.
-- **Macro:** 36 meses fechados, `mes_completo` consistente, Selic média/fim de mês, câmbio médio, IPCA mensal/12m e juro real aproximado rotulado; valores ausentes tratados como ausentes.
+- **Macro:** nenhuma data de Selic posterior a hoje (data de São Paulo) na Silver; câmbio rotulado como cotação de compra; 36 meses fechados, `mes_completo` consistente, Selic média/fim de mês, câmbio médio, IPCA mensal/12m e juro real aproximado rotulado; valores ausentes tratados como ausentes.
 - **Segurança:** `.env` ignorado, segredos ausentes de repositório, exports e logs; n8n registra execução com sucesso e eventual ausência de novidades.
 
 ## 9. Dependências e decisões pendentes
 
 **Verificações obrigatórias na Etapa 2:**
 
-1. Agregado, variável e contrato de consulta da **população municipal do Censo 2022** **[A CONFIRMAR — Etapa 2]**.
-2. Variáveis, disponibilidade e unidades do **VA total, industrial e de serviços** no agregado 5938 **[A CONFIRMAR — Etapa 2]**.
-3. Variável e disponibilidade do **IPCA acumulado em 12 meses** no agregado 7060 **[A CONFIRMAR — Etapa 2]**.
-4. Natureza (**compra/venda**) e unidade da série de câmbio SGS 10813 **[A CONFIRMAR — Etapa 2]**.
-5. Rotas e hierarquia intermediária/imediata da API Localidades **[A CONFIRMAR — Etapa 2]**.
-6. Anos disponíveis, unidade dos indicadores, volume viável por lote e formato efetivo dos endpoints IBGE/BCB **[A CONFIRMAR — Etapa 2]**.
-7. Método para meses sem publicação da série Selic, ao derivar média e fim de mês **[A CONFIRMAR — Etapa 2]**.
-8. Cobertura de municípios, dados de VA e universo de elegíveis, apenas após coleta real **[A CONFIRMAR — Etapa 2]** (quantitativos finais dependem também da transformação posterior).
+1. Variáveis, disponibilidade e unidades do **VA total, industrial e de serviços** no agregado 5938 **[A CONFIRMAR — Etapa 2]**.
+2. Variável e disponibilidade do **IPCA acumulado em 12 meses** no agregado 7060 **[A CONFIRMAR — Etapa 2]**.
+3. Rotas e hierarquia intermediária/imediata da API Localidades **[A CONFIRMAR — Etapa 2]**.
+4. Anos disponíveis, unidade dos indicadores, volume viável por lote e formato efetivo dos endpoints IBGE/BCB **[A CONFIRMAR — Etapa 2]**.
+5. Método para meses sem publicação da série Selic, ao derivar média e fim de mês **[A CONFIRMAR — Etapa 2]**.
+6. Cobertura de municípios, dados de VA e universo de elegíveis, apenas após coleta real **[A CONFIRMAR — Etapa 2]** (quantitativos finais dependem também da transformação posterior).
+
+**Resolvidas com evidência de teste (v1.3)** — testado em 13/12/2026 na branch `feat/radar-v1.2` (`docs/REFERENCIA_APIS.md`, commit `c74afb5`):
+
+- População municipal do Censo 2022: agregado 4714, variável 93, `localidades=N6[all]`, 1 chamada (§3).
+- SGS 10813: cotação de compra, R$/US$ (§3 e §4.3).
+- SGS 432: traz datas futuras; descarte na Silver pela data de São Paulo (§4.2, regra 7).
 
 **Dependências posteriores:** validar host/porta e conectividade Supabase na Etapa 3; calibrar e documentar `LIMIAR_VA_INDUSTRIA`, análise Spearman e tolerâncias de cálculo na Etapa 5; testar n8n e GitHub Actions na Etapa 6. Atualizar SPEC no mesmo commit de qualquer alteração de modelo, endpoint, regra ou arquitetura.
 
@@ -246,3 +250,4 @@ O arquivo `config/parametros.py` está **previsto**, não foi implementado na Et
 
 - **v1.1 — 14/12/2026:** especifica fontes adicionais do Censo, VA e IPCA 12m; dimensões geográficas, auditoria de execução, hash canônico, Gold explicável e sensibilidade, contexto macro mensal fechado, mudanças de carga da Fase 1 e testes/pendências. (D1–D11; Incoerências 1–4)
 - **v1.2 — 14/12/2026:** padroniza registros de prompts, define parâmetros operacionais iniciais e gatilho de recálculo, consolida persistência dos atributos de robustez e aprova as regras de exclusão industrial e precedência censitária. (A1–A5; B1–B2)
+- **v1.3 — 14/12/2026:** incorpora soluções testadas na branch `feat/radar-v1.2`: endpoint do Censo 2022 (agregado 4714, variável 93), SGS 10813 como cotação de compra e filtro das datas futuras da SGS 432 na Silver, com teste correspondente; remove as verificações 1 e 4 do §9 e renumera as demais.

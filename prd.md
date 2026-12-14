@@ -1,6 +1,6 @@
 # PRD — Radar de Expansão | Rede de Farmácias
 
-**Versão:** 1.2 (planejamento)  
+**Versão:** 1.3 (planejamento)  
 **Data:** 14/12/2026  
 **Cliente:** rede fictícia de farmácias em expansão  
 **Recorte do MVP:** municípios do estado de São Paulo (UF 35)  
@@ -28,13 +28,13 @@ Entregar um painel público que permita ao time de expansão selecionar **10 mun
 |---|---|---|
 | IBGE / Localidades | Códigos e nomes de regiões, UFs, municípios, regiões geográficas intermediárias e imediatas | Identificação, hierarquia e filtros territoriais |
 | IBGE / Agregado 6579, variável 9324 | Estimativa de população municipal | Tamanho do mercado e população mais recente |
-| IBGE / Censo Demográfico 2022 — agregado/variável **[A CONFIRMAR — Etapa 2]** | População municipal recenseada em 2022 | Base do crescimento anualizado |
+| IBGE / Censo Demográfico 2022 — agregado 4714, variável 93 (✅ testado em 13/12/2026 na branch `feat/radar-v1.2` (`docs/REFERENCIA_APIS.md`, commit `c74afb5`)) | População municipal recenseada em 2022 | Base do crescimento anualizado |
 | IBGE / Agregado 5938, variável 37 | PIB municipal a preços correntes (mil R$ segundo o briefing) | PIB total e PIB calculado por habitante |
 | IBGE / Agregado 5938 — variáveis **[A CONFIRMAR — Etapa 2]** | Valor adicionado bruto total, industrial e, se disponível, de serviços | Participação industrial e alerta de distorção |
 | IBGE / Agregado 7060, variável 63 | IPCA mensal — Brasil | Cenário macroeconômico |
 | IBGE / Agregado 7060 — variável **[A CONFIRMAR — Etapa 2]** | IPCA acumulado em 12 meses — Brasil | Inflação em 12 meses e aproximação do juro real |
-| BCB / SGS 432 | Meta da Selic | Cenário macroeconômico |
-| BCB / SGS 10813 | Câmbio dólar; tipo de cotação **[A CONFIRMAR — Etapa 2]** | Cenário macroeconômico |
+| BCB / SGS 432 | Meta da Selic (% a.a.); série diária que já traz **datas futuras** até a próxima reunião do Copom (✅ testado em 13/12/2026 na branch `feat/radar-v1.2` (`docs/REFERENCIA_APIS.md`, commit `c74afb5`)) — só entram datas até hoje | Cenário macroeconômico |
+| BCB / SGS 10813 | Câmbio dólar — cotação de **compra** (R$/US$) (✅ testado em 13/12/2026 na branch `feat/radar-v1.2` (`docs/REFERENCIA_APIS.md`, commit `c74afb5`)) | Cenário macroeconômico |
 
 **Recorte temporal:** usar a população municipal do Censo 2022 e a estimativa válida mais recente disponível depois de 2022; para PIB e valor adicionado, o último ano válido; para IPCA, Selic e câmbio, uma janela de **36 meses, encerrada no último mês civil completo**. Os períodos, unidades e variáveis efetivamente publicados serão confirmados na Etapa 2. A população e o PIB têm referência anual, o IPCA é mensal, o câmbio tem observações diárias e a meta Selic muda conforme decisões do Copom; não é esperado haver novidade em todas as fontes a cada execução semanal.
 
@@ -127,16 +127,22 @@ Repositório `diunkz/radar_expansao`, banco Supabase com schemas Bronze/Silver/G
 
 ## 10. Decisões em aberto (validar na Etapa 2)
 
-- Identificar **agregado e variável do Censo 2022 municipal** **[A CONFIRMAR — Etapa 2]**, inclusive possibilidade de consulta por município.
 - Confirmar **variáveis do agregado 5938 para VA total, industrial e eventual VA de serviços** **[A CONFIRMAR — Etapa 2]** e suas unidades.
 - Confirmar **variável do agregado 7060 para IPCA acumulado em 12 meses** **[A CONFIRMAR — Etapa 2]**.
-- Identificar se a **SGS 10813 representa compra ou venda**, e a respectiva unidade/rótulo **[A CONFIRMAR — Etapa 2]**.
 - Verificar anos disponíveis para estimativa 6579 e PIB 5938, unidades efetivas, hierarquia geográfica e comportamento real dos endpoints **[A CONFIRMAR — Etapa 2]**.
 - Validar capacidade dos lotes IBGE, limites reais de requisição e forma de consulta das séries **[A CONFIRMAR — Etapa 2]**; o tamanho do lote é parâmetro técnico, não limite da API presumido.
 - Conferir quantidade de municípios elegíveis e cobertura de VA após normalização **[A CONFIRMAR — Etapa 2]** (contagens reais apenas após a ingestão).
 - Confirmar como a série Selic será utilizada em meses sem observação publicada, para média e último valor de mês **[A CONFIRMAR — Etapa 2]**.
 
+**Resolvidas com evidência de teste (v1.3)** — testado em 13/12/2026 na branch `feat/radar-v1.2` (`docs/REFERENCIA_APIS.md`, commit `c74afb5`); na Etapa 2 desta linha, basta repetir a chamada como teste de fumaça:
+
+- **População do Censo 2022 por município:** agregado **4714**, variável **93** (pessoas), consulta única para todos os municípios do país (≈ 2 MB, ≈ 14 s); o recorte de São Paulo é feito na Silver.
+- **SGS 10813:** é a cotação de **compra** (R$/US$). Evidência: 5,7401 em 11/12/2026, contra 5,7407 da série 1 (venda) no mesmo dia.
+- **SGS 432 (Selic meta):** a série traz **datas futuras** (consulta de 01/11/2026 a 31/01/2027 retornou valores até 27/01/2027). A Bronze guarda a resposta como veio; a Silver descarta datas posteriores a hoje, na data de São Paulo.
+
+
 ## Histórico de alterações
 
 - **v1.1 — 14/12/2026:** atualiza crescimento Censo 2022 → estimativa, alerta de composição industrial do PIB, denominador do PIB/habitante, sensibilidade de pesos, notas/contribuições, filtros geográficos, contexto macro, critérios de aceite, riscos e pendências da Etapa 2. (D1–D9; Incoerências 1–4)
 - **v1.2 — 14/12/2026:** define exclusão e recálculo percentílico no cenário industrial, precedência do Censo no PIB/habitante e teste de reprodutibilidade com recálculo forçado. (A4; B1–B2)
+- **v1.3 — 14/12/2026:** incorpora soluções já testadas na branch `feat/radar-v1.2`: população do Censo 2022 pelo agregado 4714 (variável 93), SGS 10813 como cotação de compra e descarte das datas futuras da SGS 432. Remove as duas pendências correspondentes do §10.
