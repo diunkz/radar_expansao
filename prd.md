@@ -5,7 +5,7 @@
 | **Produto** | Radar de Expansão (Bússola Pública) |
 | **Cliente** | **Vitalis Farma** (cliente fictício) — rede de farmácias de proximidade |
 | **Vertical** | Varejo farmacêutico (medicamentos, genéricos, higiene e beleza) |
-| **Versão** | v1.2 — 13/12/2026 (v1.1 + decisões do squad sobre posicionamento, densidade e penalidade de diluição) |
+| **Versão** | v1.3 — 13/12/2026 (v1.2 + renda das famílias no lugar do PIB per capita e Grande São Paulo fora do ranking) |
 | **Responsáveis** | Squad `<nome do squad>` — `<nomes>` |
 | **Status** | Critérios, pesos e diluição **decididos** (13/12). Itens ainda marcados com **[DECIDIR]** precisam de confirmação antes do código |
 
@@ -18,6 +18,7 @@
 | v1.0 | 4 critérios (30/25/25/20), semáforo com 3 sinais |
 | v1.1 | Datacast: densidade, alerta de diluição, 4º sinal (margem farma), perfis de peso e simulador |
 | **v1.2** | Squad decidiu: posicionamento **proximidade**; densidade **15%**; diluição **alerta + desconto de 10% na nota** (§5.3); citações do Datacast conferidas |
+| **v1.3** | Revisão de negócio do ranking (T08): **Poder de compra** passa a usar a **renda das famílias** (Censo 2022) no lugar do PIB per capita (§5.2); aviso **"PIB atípico"** (§5.3.1); municípios da **Região Metropolitana de São Paulo** fora do ranking (§5.1). Pesos e penalidade não mudaram |
 
 ---
 
@@ -50,7 +51,7 @@ O Radar responde duas perguntas diferentes, com dados diferentes. Nas palavras d
 | | **Fator onde** (qual cidade) | **Fator quando** (é hora?) |
 |---|---|---|
 | Natureza | Demografia e economia local — muda devagar | Macroeconomia nacional — muda rápido |
-| Dados | IBGE: população, crescimento, densidade, idade, PIB e PIB per capita | BCB: Selic, dólar · IBGE: IPCA geral e de produtos farmacêuticos |
+| Dados | IBGE: população, crescimento, densidade, idade, renda das famílias e PIB | BCB: Selic, dólar · IBGE: IPCA geral e de produtos farmacêuticos |
 | Saída | **Ranking de municípios** | **Semáforo de momento** |
 | Diferencia cidades? | Sim | Não (igual para todas) → **não entra na nota da cidade** |
 
@@ -61,7 +62,7 @@ O Radar responde duas perguntas diferentes, com dados diferentes. Nas palavras d
 | **Cidade que cresce** traz demanda nova, sem lealdade a marca; cidade parada vira guerra de preço | É onde uma rede nova entra sem roubar cliente | Crescimento Censo 2022 → estimativa mais recente |
 | Farmácia de proximidade vive de **tração** (muitos cupons/dia): gente morando perto | Mais clientes no raio da loja | **Densidade demográfica** (população ÷ área, IBGE 4714) |
 | **Idosos** concentram o uso contínuo de medicamentos | Frequência de compra e fidelidade | % 60+ (Censo 2022, IBGE 9514) |
-| **Poder de compra** sustenta o ticket e o mix de higiene e beleza | Margem por loja | PIB per capita (IBGE 5938 ÷ população) — *aproximação* de renda |
+| **Poder de compra** sustenta o ticket e o mix de higiene e beleza | Margem por loja | Renda mensal por pessoa da família (Censo 2022, IBGE 10295) |
 | Crescimento sem economia junto = **diluição de renda** | Evita a "cidade bombando" que não paga a loja; **reduz a nota** (§5.3) | Crescimento real do PIB × crescimento da população |
 | **Juros** encarecem obra e estoque e alongam o payback | Define se expandir agora | Meta Selic (BCB 432) |
 | **Inflação** corrói a renda do cliente e infla custos (folha, aluguel, energia); o preço do remédio é regulado e reajustado uma vez por ano pela CMED | Pressão de margem | IPCA geral × IPCA Produtos farmacêuticos (IBGE 7060) |
@@ -92,21 +93,29 @@ Cada pergunta aponta para a tabela gold que a responde (rastreio no `spec.md` §
 ### 5.1 Quem é elegível (filtro antes da nota)
 | Regra | Valor | Por quê |
 |---|---|---|
-| Faixa de população (estimativa mais recente) | **50 mil a 500 mil habitantes** **[DECIDIR]** | "Cidade média": sustenta uma loja de rede sem a saturação das metrópoles. Abaixo de 50 mil, o PIB per capita fica muito distorcido por usinas, mineração e royalties |
+| Faixa de população (estimativa mais recente) | **50 mil a 500 mil habitantes** **[DECIDIR]** | "Cidade média": sustenta uma loja de rede sem a saturação das metrópoles. Abaixo de 50 mil, uma usina ou mina sozinha distorce o crescimento do PIB, que decide o alerta de diluição |
 | Capitais | **Excluídas** (27 códigos IBGE validados na API) | O cliente quer **sair da capital**; mercado saturado = disputa de soma zero |
+| Região onde o cliente já atua — ✅ decidido em 13/12 | Os 39 municípios da **Região Metropolitana de São Paulo** ficam **excluídos** (lista do IBGE, API de localidades) | A Vitalis já tem lojas lá (§1). O plano de 2027 é **sair** dessa região, e uma loja nova perto das atuais dividiria o mesmo cliente |
 | Dados completos | Os 5 critérios precisam existir | Sem dado, sem nota (ex.: município criado depois do Censo 2022). Falta de dado para o **alerta** de diluição não tira a cidade do ranking: ela só não recebe desconto e o app avisa "sem dado para o alerta" |
 
-Municípios inelegíveis **continuam na tabela** com o motivo (`capital`, `fora_da_faixa`, `dados_insuficientes`).
+Municípios inelegíveis **continuam na tabela** com o primeiro motivo que valer, nesta ordem: `capital`, `regiao_atual_do_cliente`, `fora_da_faixa`, `dados_insuficientes`. A região do cliente fica em `gold.metodologia_ranking` (item `filtro_regiao_cliente`): para outro cliente, basta trocar o nome.
 
 ### 5.2 Critérios e pesos (perfil oficial: **Proximidade**) — ✅ decidido em 13/12
 | Critério | Indicador | Peso | Direção | Justificativa |
 |---|---|---|---|---|
 | **Crescimento** | Crescimento anual composto da população, Censo 2022 → estimativa mais recente (% a.a.) | **30%** | maior = melhor | Demanda nova e mercado não saturado; é o sinal pedido para farmácia ("cidades médias que estão crescendo") |
 | **Envelhecimento** | % da população com 60+ (Censo 2022) | **20%** | maior = melhor | Uso contínuo de medicamentos = recorrência e fidelidade |
-| **Poder de compra** | PIB per capita (R$) do ano de PIB mais recente | **20%** | maior = melhor | Ticket médio e mix de higiene e beleza; peso moderado porque a Vitalis é de proximidade, não premium |
+| **Poder de compra** | Renda domiciliar mensal por pessoa, em média (R$, Censo 2022) | **20%** | maior = melhor | Ticket médio e mix de higiene e beleza; peso moderado porque a Vitalis é de proximidade, não premium |
 | **Densidade** | Habitantes por km² (população atual ÷ área territorial) | **15%** | maior = melhor | Tração: mais gente perto da loja, mais cupons por dia |
 | **Escala** | População estimada mais recente | **15%** | maior = melhor | Tamanho do mercado, dentro da faixa de cidades médias |
 | **Total** | | **100%** | | |
+
+**Por que renda das famílias, e não PIB per capita — ✅ decidido em 13/12 (T08).** O PIB mede o que a cidade produz, não o que o morador recebe. Petróleo, mineração, refinaria e centro de distribuição inflam o PIB sem passar pelo bolso de quem compra remédio. Exemplo: Maricá-RJ tem PIB de R$ 656 mil por pessoa ao ano, mas as famílias vivem com R$ 1.708 por pessoa ao mês, perto da média do Brasil (R$ 1.638). Com o PIB, ela era a 1ª do ranking. Outras saídas testadas:
+- **Limitar o PIB per capita no percentil 90:** quase não muda nada (Maricá em 2º). É o **plano B**, com o mesmo aviso da §5.3.1, se a tabela do Censo sair do ar ou não couber no prazo.
+- **PIB sem a indústria:** não resolve, porque parte do petróleo aparece como serviço, e o IBGE só publicou esse detalhe até 2021.
+- **Excluir cidades com PIB per capita acima de 3 vezes a mediana do estado:** corte arbitrário, que tiraria 43 cidades por um indicador só (PN-01).
+
+O PIB continua no projeto: no alerta de diluição (§5.3), no aviso de PIB atípico (§5.3.1) e na pergunta P5.
 
 ### 5.3 Alerta e penalidade de diluição — ✅ decidido em 13/12: **aparece na tela e reduz a nota**
 - **Crescimento real do PIB** = crescimento anual composto do PIB nos últimos 4 anos disponíveis (hoje 2019 → 2023), **descontada a inflação** (IPCA acumulado no período).
@@ -121,9 +130,16 @@ Municípios inelegíveis **continuam na tabela** com o motivo (`capital`, `fora_
 - **Calibração:** o valor (0,10) fica em `gold.metodologia_ranking` (item `penalidade_diluicao`), não no código. Na revisão do ranking (D4), o squad confere quantas cidades a penalidade troca no Top 10. Se trocar **mais de 3**, revisar o valor e registrar a decisão.
 - **No app:** ⚠️ ao lado da cidade, frase "por quê" com os dois crescimentos (ex.: *"população +1,8% a.a., economia +0,6% a.a. real: renda por habitante diluindo, nota −10%"*) e, no simulador, um botão para ver o ranking **com e sem** a penalidade.
 
+#### 5.3.1 Aviso "PIB atípico" — ✅ decidido em 13/12: **aparece na tela e não muda a nota**
+- **Quando aparece:** PIB per capita acima de **3 vezes a mediana** dos municípios do mesmo estado.
+- **Por que existe:** o alerta de diluição compara população com PIB. Onde o PIB é puxado por petróleo, mineração ou porto, ele cresce sem que a renda das famílias cresça, e o alerta pode não acender. A ausência do ⚠️ de diluição nessas cidades **não é garantia**.
+- **Por que não desconta nota:** é um aviso sobre a qualidade do dado, não um defeito da cidade.
+- **No app:** ℹ️ ao lado da cidade, com a frase *"PIB atípico: a economia desta cidade é puxada por poucas atividades grandes. O alerta de diluição é pouco confiável aqui; confira antes de decidir."*
+- O limite (3) fica em `gold.metodologia_ranking` (item `aviso_pib_atipico`).
+
 ### 5.4 Como a nota é calculada (explicação para o cliente)
 1. Para cada critério, o município recebe uma nota de **0 a 100** conforme a **posição dele entre os elegíveis** (percentil): 100 = melhor do grupo.
-   *Por que percentil?* Porque o PIB per capita tem valores extremos (cidades com refinaria ou mineração) que distorceriam a comparação.
+   *Por que percentil?* Porque densidade, população e renda têm valores extremos, que distorceriam a comparação.
 2. **Nota base = 30% Crescimento + 20% Envelhecimento + 20% Poder de compra + 15% Densidade + 15% Escala.**
 3. **Nota final = nota base × 0,90 se houver alerta de diluição** (senão, nota final = nota base).
 4. Desempate: maior população.
@@ -137,7 +153,7 @@ Municípios inelegíveis **continuam na tabela** com o motivo (`capital`, `fora_
 | Premium (renda) | 20 | 15 | 40 | 10 | 15 | Responde P9 |
 
 - A penalidade de diluição vale **nos três perfis** (o risco de diluição não depende do tipo de farmácia).
-- **Teste de robustez**: se **7 ou mais** cidades do Top 10 oficial continuarem no Top 10 com pesos iguais, o ranking é **estável**; se não, explicamos a sensibilidade no app. O mesmo teste é feito **sem a penalidade**, para mostrar o efeito dela.
+- **Teste de robustez**: se **7 ou mais** cidades do Top 10 oficial continuarem no Top 10 com pesos iguais, o ranking é **estável**; se não, explicamos a sensibilidade no app, dizendo quais cidades mudam. Os pesos **não** são ajustados para o teste passar. O mesmo teste é feito **sem a penalidade**, para mostrar o efeito dela.
 - **Simulador** no app: o diretor escolhe um perfil, ajusta os pesos, liga ou desliga a penalidade e vê o ranking mudar na hora. A ideia vem do Datacast: o Radar não dá só a resposta pronta, dá a ferramenta para a empresa achar o caminho dela (paráfrase de 17:11–17:37). Segue a frase do áudio "o algoritmo tem que ser calibrado de forma específica para cada cliente" (07:48–08:13).
 
 ### 5.6 Semáforo de momento (fator quando)
@@ -157,9 +173,9 @@ Limites **[DECIDIR]**. O teto de 4,5% corresponde à meta contínua de 3,0% com 
 ## 6. Escopo
 
 ### Dentro
-- Ingestão das APIs do **IBGE** (localidades, 6579, 5938, 7060, Censo 2022 4714 e 9514) e do **BCB** (432, 10813).
+- Ingestão das APIs do **IBGE** (localidades, 6579, 5938, 7060, Censo 2022 4714, 9514 e 10295) e do **BCB** (432, 10813).
 - Lakehouse **bronze → silver → gold** no Supabase (PostgreSQL).
-- Ranking nacional com nota por critério, alerta e penalidade de diluição, filtros por região e estado, simulador de pesos (3 perfis, com/sem penalidade).
+- Ranking nacional com nota por critério, alerta e penalidade de diluição, aviso de PIB atípico, filtros por região e estado, simulador de pesos (3 perfis, com/sem penalidade).
 - Contexto macro mensal desde **jan/2020** e semáforo de momento com 4 sinais.
 - Atualização automática semanal com **n8n** (só busca o que é novo).
 - Dashboard **Streamlit** público, com página "Como calculamos".
@@ -170,7 +186,7 @@ Limites **[DECIDIR]**. O teto de 4,5% corresponde à meta contínua de 3,0% com 
 |---|---|---|
 | Concorrência (nº de farmácias por cidade) | Não existe nas APIs do IBGE/BCB | CNPJ Receita (CNAE 4771-7/01), ANVISA/CNES |
 | Ponto, aluguel, fluxo, bairro (geomarketing intramunicipal) | Dados intramunicipais, fora das fontes | Geodados de parceiros |
-| Renda disponível real das famílias | Usamos PIB per capita como aproximação | Rendimento do Censo 2022 por município |
+| Renda das famílias mais nova que 2022 | No IBGE, só o Censo mede a renda por município | Emprego formal e salários (RAIS, Caged) |
 | Cobertura de plano de saúde | Fora das duas fontes obrigatórias | ANS dados abertos |
 | Payback/ROI por loja | Sem dados de custo e venda da rede | Modelo financeiro com dados internos do cliente |
 | Previsão de vendas / machine learning | Fora do prazo | Modelo de potencial de faturamento |
@@ -200,7 +216,9 @@ Limites **[DECIDIR]**. O teto de 4,5% corresponde à meta contínua de 3,0% com 
 ## 8. Riscos e premissas
 | Risco | Mitigação |
 |---|---|
-| PIB per capita não é renda disponível | Percentil + faixa mínima de 50 mil + alerta de diluição + limitação explicada no app |
+| Renda do Censo é de 2022 e é média: esconde desigualdade e não mostra mudança recente | Percentil (interessa a posição, não o valor), peso moderado (20%) e data do dado na tela |
+| PIB puxado por petróleo, mineração ou porto esconde a diluição | Aviso "PIB atípico" (§5.3.1) |
+| Topo do ranking concentrado num estado (na revisão de 13/12, Santa Catarina) | O ranking é lista de prioridade, não a carteira das 5 lojas; filtro por estado no app; cidades vizinhas podem disputar o mesmo cliente |
 | Densidade municipal subestima cidades com grande área rural | Peso moderado (15%) e limitação explicada |
 | Crescimento do PIB inclui variação de preço de commodities (cidades do agro) | Deflacionado pelo IPCA; penalidade moderada (10%) e calibrável; conferir no D4 se cidades do agro dominam os alertas |
 | Penalidade de diluição tira do topo uma cidade boa por ruído do indicador | Desconto fixo e pequeno; teste com/sem penalidade; regra de revisão se trocar > 3 cidades do Top 10 |
@@ -212,6 +230,8 @@ Limites **[DECIDIR]**. O teto de 4,5% corresponde à meta contínua de 3,0% com 
 
 ## 9. Glossário rápido
 - **Cidade média**: 50 mil a 500 mil habitantes, não capital.
+- **Renda das famílias**: renda mensal do domicílio dividida por quem mora nele, em média (Censo 2022).
+- **PIB atípico**: PIB per capita acima de 3 vezes a mediana do estado; aviso de que o PIB diz pouco sobre o bolso do morador.
 - **CAGR**: crescimento anual composto — quanto cresceu, em média, por ano.
 - **Percentil**: posição relativa (0 = último, 100 = primeiro) entre os elegíveis.
 - **Diluição**: população crescendo mais rápido que a economia; cada morador fica, em média, com menos renda. Gera alerta e desconto de 10% na nota.
