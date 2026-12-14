@@ -26,10 +26,12 @@
 | T17 | D6 | Deploy no Streamlit Cloud | §12 | T12, T16 | Link público abre em < 5 s (cache), lendo o oficial | ux | ⬜ |
 | T18 | D7 | README, prints e pitch | README, `docs/PITCH_6_SLIDES.md` | T17 | `/checar-aderencia` sem ❌; citações conferidas e ouvidas | negócio + ux | ⬜ |
 
-## Atenção: achados da revisão da T06 para as próximas tarefas
+## Atenção: achados das revisões da T06 e da T07 para as próximas tarefas
 - **T09 e T11 — ano pela metade:** a marca d'água é `max(ano)`. Se um período novo entrar sem algumas UFs, o incremental acha que já tem o ano e nunca completa. Sugestão: só contar ano completo. Muda o spec §7.
 - **T09 e T11 — formato do IPCA:** `vw_ultimo_periodo` devolve `2026-11-01` e a API usa `202611`. Comparados como texto, todo mês de 2026 pareceria novo. Muda o spec §7.
 - **T11 — resposta ruim na bronze:** o n8n grava direto. Validar que a resposta é uma lista não vazia antes de gravar, senão a silver trava e a linha não pode ser apagada.
+- **T11 — trava antes da gold:** no Python, a gold só é recarregada se as checagens da silver passarem. O n8n chama as duas funções seguidas e não tem essa trava: um PIB pela metade tiraria cidades do ranking na tela. Sugestão: pôr as checagens mínimas numa função SQL que os dois chamem. Muda o spec §11.
+- **T10 e T15 — arredondamento:** usar `Decimal` e arredondar o meio para cima, como o banco (spec §6.2).
 - **T09 — município novo:** localidades só vêm no backfill. Buscar de novo quando houver ano novo.
 
 ## Grafo de dependências

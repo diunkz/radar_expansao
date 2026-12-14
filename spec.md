@@ -422,6 +422,8 @@ offset 0;
 
 ## 6. Regras de transformação — silver → gold (`gold.fn_carregar_gold()`)
 
+**Ordem no pipeline:** silver → checagens Q1, Q2, Q3, Q5, Q8, Q10 e Q16 → gold → demais checagens. Se uma das primeiras falhar, a gold não é recarregada e o app continua com a versão anterior. Essa trava está no Python; o n8n ainda precisa dela (T11). A própria função também para, sem trocar nada, se faltar peso, faixa ou penalidade na metodologia, mês de IPCA no período do PIB, ou se o ranking sair vazio.
+
 Executa em **uma transação**: `truncate` + `insert` de 4 tabelas gold (volume pequeno → recarga completa é mais simples e segura). A `metodologia_ranking` é carga fixa do `R12__gold_seeds.sql` (§6.3) e a função **nunca** a trunca: o `migrar` só a repõe quando o arquivo muda.
 
 ### 6.1 `gold.indicadores_municipio`
@@ -430,17 +432,17 @@ Executa em **uma transação**: `truncate` + `insert` de 4 tabelas gold (volume 
 | `ano_populacao` | `max(ano)` de `populacao_estimada` com valor não nulo (hoje **2026**) — **nunca fixar o ano no código** |
 | `populacao` | `populacao_estimada` em `ano_populacao` |
 | `populacao_censo_2022` | `populacao_censo` (4714 var 93) |
-| `cresc_pop_aa_pct` | `(power(populacao / populacao_censo_2022, 1.0 / (ano_populacao - 2022)) - 1) * 100` — **D-03**: só a partir do Censo 2022 (mesma base metodológica) |
+| `cresc_pop_aa_pct` | `(power(populacao / populacao_censo_2022, 1.0 / (ano_populacao - ano_censo)) - 1) * 100`, com `ano_censo` = `max(ano)` de `populacao_censo` (hoje 2022) — **D-03**: só a partir do Censo 2022 (mesma base metodológica) |
 | `cresc_pop_total_pct` | `(populacao / populacao_censo_2022 - 1) * 100` |
 | `area_km2` | `area_km2` (4714 var 6318, Censo 2022) |
 | `densidade_hab_km2` | `populacao / area_km2` (população atual sobre a área — mais atual que a densidade publicada em 2022) |
 | `ano_pib` | `max(ano)` de `pib_mil_reais` (hoje **2023**) |
-| `populacao_ref_pib` | **D-04**: população do **mesmo ano do PIB**. Ordem: (1) `populacao_estimada` do `ano_pib`, se existir; (2) se `ano_pib = 2022`, `populacao_censo`; (3) se `ano_pib = 2023` (sem estimativa), **média geométrica** `sqrt(populacao_censo_2022 * populacao_estimada_2024)` |
+| `populacao_ref_pib` | **D-04**: população do **mesmo ano do PIB**. Ordem: (1) `populacao_estimada` do `ano_pib`, se existir; (2) se `ano_pib` é o ano do Censo, `populacao_censo`; (3) senão, valor entre o Censo e a **primeira estimativa depois do PIB**, com crescimento igual todo ano: `censo * power(depois / censo, (ano_pib - ano_censo) / (ano_depois - ano_censo))`. Hoje (PIB 2023, estimativa 2024) isso é a média geométrica `sqrt(censo_2022 * estimada_2024)` |
 | `pib_per_capita_reais` | `pib_mil_reais * 1000 / populacao_ref_pib` |
 | `pib_pc_vs_media_uf` | `pib_per_capita_reais / avg(pib_per_capita_reais) over (partition by uf_sigla)` — média simples entre municípios da UF |
 | `ano_pib_base` / `pib_mil_reais_base` | `ano_pib - 4` (hoje 2019) e o PIB desse ano |
-| `ipca_acum_periodo_pct` | `(exp(sum(ln(1 + ipca_mensal/100))) - 1) * 100` para os meses de **jan/(ano_pib_base+1) a dez/ano_pib** (hoje jan/2020–dez/2023, todos disponíveis na tabela 7060) |
-| `cresc_pib_real_aa_pct` | `(power((pib_mil_reais / pib_mil_reais_base) / (1 + ipca_acum_periodo_pct/100), 1.0/4) - 1) * 100` — **D-12** |
+| `ipca_acum_periodo_pct` | `(exp(sum(ln(1 + ipca_mensal/100))) - 1) * 100` para os meses de **jan/(ano_pib_base+1) a dez/ano_pib** (hoje jan/2020–dez/2023, todos disponíveis na tabela 7060). Faltando algum dos 48 meses, a função para com erro: sem isso, o alerta sumiria de todas as cidades |
+| `cresc_pib_real_aa_pct` | `(power((pib_mil_reais / pib_mil_reais_base) / (1 + ipca_acum_periodo_pct/100), 1.0/4) - 1) * 100` — **D-12**. NULL se um dos PIBs não for positivo |
 | `alerta_diluicao` | `cresc_pop_aa_pct > cresc_pib_real_aa_pct` (NULL se faltar um dos dois). Janelas diferentes (população 2022→atual; PIB 2019→2023) porque cada uma é a tendência recente mais confiável da sua série — limitação explicada no app |
 | `pct_pop_60_mais` | `populacao_60_mais_censo / populacao_censo * 100` |
 | `faixa_populacional` | `<50 mil` · `50–100 mil` · `100–250 mil` · `250–500 mil` · `>500 mil` |
@@ -450,9 +452,9 @@ Executa em **uma transação**: `truncate` + `insert` de 4 tabelas gold (volume 
    `eh_capital` → `capital`; `populacao` fora de **[50.000, 500.000]** → `fora_da_faixa`; qualquer um de `cresc_pop_aa_pct`, `pct_pop_60_mais`, `pib_per_capita_reais`, `densidade_hab_km2`, `populacao` nulo → `dados_insuficientes`.
    Parâmetros lidos de `gold.metodologia_ranking` (linhas `filtro_*` do perfil `proximidade`), não fixos no código.
 2. **Notas** (só elegíveis): `round(100 * percent_rank() over (order by <indicador>), 1)` para cada um dos 5 critérios (`crescimento`, `envelhecimento`, `renda`, `densidade`, `escala`).
-3. **Nota base** (perfil `proximidade`): `0.30*nota_crescimento + 0.20*nota_envelhecimento + 0.20*nota_renda + 0.15*nota_densidade + 0.15*nota_escala` (pesos lidos de `gold.metodologia_ranking`).
+3. **Nota base** (perfil `proximidade`): `0.30*nota_crescimento + 0.20*nota_envelhecimento + 0.20*nota_renda + 0.15*nota_densidade + 0.15*nota_escala` (pesos lidos de `gold.metodologia_ranking`). Guardada **sem arredondar**: só a `nota_final` é arredondada.
 4. **Penalidade de diluição (D-15)**: `fator_penalidade = case when alerta_diluicao then 1 - <fator do item penalidade_diluicao> else 1 end` (hoje `1 - 0.10 = 0.90`); `nota_final = round(nota_base * fator_penalidade, 1)`. `alerta_diluicao` NULL → sem desconto.
-5. **Posições**: `rank() over (order by nota_final desc, populacao desc)` (nacional) e `... partition by uf_sigla` (estado). `posicao_sem_penalidade` = mesma ordenação pela `nota_base`.
+5. **Posições**: `rank() over (order by nota_final desc, populacao desc)` (nacional) e `... partition by uf_sigla` (estado). `posicao_sem_penalidade` = a mesma regra sem o fator: `round(nota_base, 1) desc, populacao desc`. Todas as posições comparam notas com 1 casa; o simulador do app deve fazer igual, arredondando o meio para cima (`Decimal` com `ROUND_HALF_UP`): o `round` do Python arredonda 82,25 para 82,2, e o banco, para 82,3.
 6. **Robustez**: `posicao_pesos_iguais` = mesma conta (com penalidade) usando os pesos do perfil `pesos_iguais` (0,20 cada).
 7. `alerta_diluicao` e `densidade_hab_km2` copiados de `indicadores_municipio` para exibição e para o simulador.
 8. Inelegíveis: notas, fator e posições `NULL`, motivo preenchido. **Elegibilidade não depende do alerta** (o alerta só ajusta a nota).
@@ -470,12 +472,12 @@ Carga fixa (seed) com os critérios, pesos, filtros, o ajuste `penalidade_diluic
 | `cambio_var_12m_pct` | `(cambio_medio_mes / lag(cambio_medio_mes, 12) - 1) * 100` |
 | `ipca_*` | direto da silver (mensal e 12m vêm prontos do IBGE — variável 2265) |
 | `spread_farma_vs_geral_pp` | `ipca_farma_12m - ipca_12m` |
-| `mes_completo` | `ano_mes < date_trunc('month', current_date)` |
+| `mes_completo` | `ano_mes` antes do mês atual, na data de São Paulo (S8): `date_trunc('month', now() at time zone 'America/Sao_Paulo')` |
 
 ### 6.5 `gold.momento_expansao`
 Uma linha para o **último mês completo com Selic, câmbio, IPCA e IPCA farma**. Regras dos 4 sinais e da pontuação no `prd.md` §5.6 (limites em constantes nomeadas no SQL, com comentário):
 - `sinal_inflacao` compara `ipca_12m` com o teto (4,5%) e com o `ipca_12m` de **3 meses antes** para saber se acelera ou desacelera.
-- `sinal_margem` usa `spread_farma_vs_geral_pp` (≥ 0 verde; entre −2 e 0 amarelo; ≤ −2 vermelho).
+- `sinal_margem` usa `spread_farma_vs_geral_pp` (≥ 0 verde; de −2 a 0 amarelo; abaixo de −2 vermelho, como no PRD).
 - `pontuacao` = soma (verde +1, amarelo 0, vermelho −1); `leitura_geral`: ≥ +2 Favorável, ≤ −2 Cautela, senão Neutro.
 
 `texto_explicativo` (exemplo de formato; os números do exemplo são ilustrativos, o texto real usa os da gold): *"Selic em 13,75% (−1,25 p.p. em 12 meses): crédito mais barato, mas ainda caro — o payback de uma loja nova fica mais longo. IPCA 12m em 4,82%, acima do teto de 4,5%. Remédio subiu 3,34% em 12 meses, 1,48 p.p. abaixo da inflação geral: custos sobem mais rápido que o preço. Dólar +X% em 12 meses. Leitura: Neutro — abrir as melhores praças e reavaliar."* Na leitura **Cautela**, o texto diz explicitamente que a recomendação pode ser **segurar o caixa**.
@@ -551,18 +553,18 @@ where g.municipio_id = 3509502;   -- Campinas-SP (troque à vontade)
 | Q2 | Linhas de `populacao_estimada` no ano mais recente | ≥ 5.570 |
 | Q3 | Linhas de `pib_mil_reais` no ano mais recente | ≥ 5.569 |
 | Q4 | Elegíveis com os 5 critérios preenchidos | ≥ 99% |
-| Q5 | Soma dos pesos das linhas `criterio` em `metodologia_ranking`, **por perfil** | = 1,00 nos 3 perfis; 1 linha `penalidade_diluicao` por perfil com `fator` entre 0 e 0,5 |
-| Q6 | `pct_pop_60_mais` | entre 0 e 100; sem nulos entre elegíveis (no Brasil como um todo, 60+ ≈ 15,6% no Censo 2022) |
+| Q5 | Soma dos pesos das linhas `criterio` em `metodologia_ranking`, **por perfil** | = 1,00 nos 3 perfis, com os **5 critérios** presentes; 1 linha `penalidade_diluicao` por perfil com `fator` entre 0 e 0,5; 1 linha `filtro_populacao` por perfil com mínimo < máximo |
+| Q6 | `pct_pop_60_mais` | entre 0 e 100; sem nulos entre elegíveis; média do Brasil a até 1 p.p. de 15,8% (60+ no Censo 2022: 32,1 de 203,1 milhões) |
 | Q7 | `nota_final` | entre 0 e 100; sem nulos entre elegíveis |
 | Q8 | Duplicados nas PKs da silver | 0 |
-| Q9 | Meses faltando em `contexto_macro` desde 2020-01 | 0 |
+| Q9 | `contexto_macro` desde 2020-01 e data do semáforo | 0 meses faltando ou sem dado (só o IPCA do último mês fechado pode faltar: sai perto do dia 10); variações de 12 meses e spread refeitos por outro caminho; `momento_expansao.data_referencia` com até 2 meses de atraso |
 | Q10 | Selic com data futura na silver (hoje = data de São Paulo, S8) | 0 |
 | Q11 | Reexecutar o pipeline | contagens idênticas (idempotência) |
-| Q12 | `area_km2` e `densidade_hab_km2` | > 0 para todos os municípios com Censo 2022 |
-| Q13 | `ipca_acum_periodo_pct` | mesmo valor para todos os municípios (é nacional) e coerente com o IPCA acumulado oficial do período |
-| Q14 | Penalidade aplicada certo | `nota_final = round(nota_base * fator_penalidade, 1)` em 100% dos elegíveis; `fator_penalidade = 0,90` ⇔ `alerta_diluicao = true` |
-| Q15 | Alcance do alerta (informativo, não bloqueia) | imprimir % de elegíveis com alerta, quantos do Top 10 a penalidade troca e quantos alertas são de cidades com PIB muito ligado ao agro. Se o alerta pegar menos de 5% ou mais de 60% dos elegíveis, ou trocar > 3 do Top 10, **revisar com o squad** (PRD §5.3) |
-| Q16 | Municípios por ano em `populacao_estimada` e `pib_mil_reais`, em **todos** os anos | ≥ 5.570 linhas e ≥ 5.550 com valor por ano, sem ano faltando no meio (fora 2007, 2010, 2022 e 2023 da população, que o IBGE não publicou). Pega ano perdido ou pela metade, que Q2 e Q3 só veem no mais recente |
+| Q12 | `area_km2` e `densidade_hab_km2` | > 0 para todos os municípios com Censo 2022, que são ≥ 5.570 |
+| Q13 | `ipca_acum_periodo_pct` | mesmo valor para todos os municípios (é nacional) e a até 0,1 p.p. do acumulado oficial: o `ipca_12m` de dezembro de cada ano do período, encadeado |
+| Q14 | Notas, alerta e penalidade | `nota_base` = soma de peso × nota; quem tem valor maior não tem nota menor; `alerta_diluicao` = população crescendo mais que o PIB real; `nota_final = round(nota_base * fator_penalidade, 1)` em 100% dos elegíveis; `fator_penalidade = 0,90` ⇔ `alerta_diluicao = true`. Refeito por outro caminho, não só relido |
+| Q15 | Alcance do alerta (informativo, não bloqueia) | imprimir % de elegíveis com alerta, quantos do Top 10 a penalidade troca. (O peso do agro no PIB não é medido: a bronze só tem o PIB total.) Se o alerta pegar menos de 5% ou mais de 60% dos elegíveis, ou trocar > 3 do Top 10, **revisar com o squad** (PRD §5.3) |
+| Q16 | Municípios por ano em `populacao_estimada` e `pib_mil_reais`, em **todos** os anos | ≥ 5.570 linhas e ≥ 5.550 com valor por ano, sem ano faltando no meio (fora 2007, 2010, 2022 e 2023 da população, que o IBGE não publicou). Pega ano perdido ou pela metade, que Q2 e Q3 só veem no mais recente. E os 3 indicadores do Censo (população, 60+ e área) com ≥ 5.570 valores: sem eles, um estado sumiria do ranking |
 
 ---
 

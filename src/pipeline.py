@@ -1,4 +1,4 @@
-"""Roda o pipeline do Radar num comando. Ingestão, silver e checagens; a gold entra na T07.
+"""Roda o pipeline do Radar num comando. Da API até a gold, com as checagens no meio.
 
     python -m src.pipeline --modo backfill [--alvo dev|oficial] [--confirmar-oficial]
 
@@ -18,7 +18,7 @@ from src.comum import config, db
 from src.comum.cli import executar_cli
 from src.ingestao import backfill, bronze
 from src.ingestao.requisicao import ClienteHttp, ErroIngestao
-from src.transformacao import executar, validacoes
+from src.transformacao import executar
 
 
 def mostrar_contagem(engine: Engine) -> None:
@@ -44,8 +44,7 @@ def rodar(opcoes: argparse.Namespace) -> int:
         raise
     mostrar_contagem(engine)
     print(f"\nChamadas: {lote.qtd_chamadas}. Linhas novas na bronze: {lote.qtd_respostas_novas}.")
-    executar.carregar_silver(engine)
-    return validacoes.validar(engine)
+    return executar.transformar(engine)
 
 
 def main(argumentos: list[str] | None = None) -> int:

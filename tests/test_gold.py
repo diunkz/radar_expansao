@@ -1,0 +1,129 @@
+"""Testes da gold sem banco: limites, nomes e regras do SQL contra o PRD, a metodologia e o spec.
+
+Os números são provados no dev: `python -m src.transformacao.executar` e as checagens do spec §10.
+"""
+
+import re
+
+import pytest
+
+from src.banco import migrar
+from src.transformacao import executar
+
+
+def sql_de(arquivo: str) -> str:
+    (migration,) = [m for m in migrar.listar_migrations() if m.arquivo == arquivo]
+    return " ".join(re.sub(r"--.*", "", migration.sql).split())
+
+
+GOLD = sql_de("R30__fn_carregar_gold.sql")
+
+
+def test_nenhum_ano_fixo_na_funcao():
+    """Só o nome da coluna `populacao_censo_2022` pode ter ano."""
+    assert re.findall(r"\b(?:19|20)\d\d\b", GOLD) == []
+    assert set(re.findall(r"\w*(?:19|20)\d\d\w*", GOLD)) == {"populacao_censo_2022"}
+
+
+def test_mes_atual_e_o_de_sao_paulo():
+    assert "now() at time zone 'America/Sao_Paulo'" in GOLD
+    assert "current_date" not in GOLD
+
+
+@pytest.mark.parametrize(
+    ("limite", "valor"),
+    [
+        ("c_juros_pp", "1.0"),
+        ("c_teto_inflacao", "4.5"),
+        ("c_alta_cambio_pct", "10.0"),
+        ("c_margem_pp", "-2.0"),
+        ("c_anos_crescimento", "4"),
+    ],
+)
+def test_limites_do_semaforo_e_da_janela_do_pib(limite, valor):
+    """prd.md §5.6 e spec D-12."""
+    assert re.search(rf"{limite} constant \w+ := ([-\d.]+);", GOLD)[1] == valor
+
+
+@pytest.mark.parametrize(
+    "sinal",
+    [
+        "r.selic_var_12m_pp <= -c_juros_pp then 'verde'",
+        "r.selic_var_12m_pp >= c_juros_pp then 'vermelho'",
+        "r.ipca_12m <= c_teto_inflacao then 'verde' when r.ipca_12m < r.ipca_3m_antes then 'amarelo'",
+        "r.cambio_var_12m_pct <= 0 then 'verde' "
+        "when r.cambio_var_12m_pct <= c_alta_cambio_pct then 'amarelo' else 'vermelho'",
+        "r.spread_farma_vs_geral_pp >= 0 then 'verde' "
+        "when r.spread_farma_vs_geral_pp >= c_margem_pp then 'amarelo' else 'vermelho'",
+        "p.pontuacao >= 2 then 'Favorável' when p.pontuacao <= -2 then 'Cautela' else 'Neutro'",
+    ],
+)
+def test_sinais_e_leitura_do_semaforo(sinal):
+    assert sinal in GOLD
+
+
+def test_pesos_filtros_e_penalidade_vem_da_metodologia():
+    """Todo item que a gold procura existe no seed, e nenhum peso ou filtro aparece na função."""
+    seed = next(m.sql for m in migrar.listar_migrations() if "insert into gold.metodologia_ranking" in m.sql)
+    itens = set(re.findall(r"t\.item_id = '(\w+)'", GOLD))
+    assert len(itens) == 7
+    assert all(f"'{item}'" in seed for item in itens)
+    ranking = GOLD[GOLD.index("etapa := 'ranking_expansao'") : GOLD.index("etapa := 'contexto_macro'")]
+    assert not re.search(r"\b(0\.\d+|50000|500000)\b", ranking)
+
+
+def test_metodologia_incompleta_ou_ranking_vazio_desfaz_a_carga():
+    """O erro vem antes do truncate; no ranking, desfaz a transação e a versão anterior continua valendo."""
+    inicio = GOLD.index("truncate ")
+    assert "está sem peso, faixa de população ou penalidade" in GOLD[:inicio]
+    assert "O ranking ficou vazio ou com cidade sem nota" in GOLD[inicio:]
+
+
+def test_so_a_nota_final_e_arredondada():
+    """A Q14 refaz a conta a partir da nota base: arredondar a base mudaria algumas notas."""
+    assert "round(b.base_oficial * b.fator, 1) as nota_final" in GOLD
+    assert "p.base_oficial, p.fator, p.nota_final" in GOLD
+
+
+def test_macro_nao_entra_na_nota_da_cidade():
+    """PN-07."""
+    ranking = GOLD[GOLD.index("etapa := 'ranking_expansao'") : GOLD.index("etapa := 'contexto_macro'")]
+    assert not re.search(r"selic|cambio|ipca|fato_indicador_macro", ranking)
+
+
+def test_carga_nao_apaga_a_metodologia_e_o_app_nao_a_executa():
+    (apagadas,) = re.findall(r"truncate ([^;]+);", GOLD)
+    assert "metodologia" not in apagadas
+    assert "revoke execute on function gold.fn_carregar_gold() from public" in GOLD
+
+
+RANKING = [
+    {
+        "posicao_nacional": 1,
+        "cidade": "Alfa-SP",
+        "nota_base": 90,
+        "alerta": "sim",
+        "nota_final": 81,
+        "posicao_sem_penalidade": 1,
+        "posicao_pesos_iguais": 3,
+    }
+]
+
+
+@pytest.mark.parametrize(("mantidas", "leitura"), [(7, "estável"), (6, "sensível aos pesos")])
+def test_resumo_mostra_top_10_penalidade_e_estabilidade(monkeypatch, capsys, mantidas, leitura):
+    respostas = {
+        executar.TOP_10: RANKING,
+        executar.ESTABILIDADE: [{"com_pesos_iguais": mantidas, "sem_penalidade": 9}],
+        executar.SAIRAM_PELA_PENALIDADE: [
+            {"cidade": "Beta-MG", "posicao_sem_penalidade": 5, "posicao_nacional": 32}
+        ],
+        executar.MOMENTO: [],
+    }
+    monkeypatch.setattr(executar.db, "executar_sql", lambda _, sql: respostas[sql])
+    executar.mostrar_resultado(None)
+    saida = capsys.readouterr().out
+    assert "Alfa-SP" in saida
+    assert f"{mantidas} das 10 continuam no Top 10: {leitura}" in saida
+    assert "Sem a penalidade, 9 das 10 continuam" in saida
+    assert "Beta-MG (5º para 32º)" in saida
