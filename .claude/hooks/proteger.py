@@ -56,16 +56,21 @@ ASPAS = r"[\"'`\\]*"
 OUTROS_DA_LISTA = r"(?:[\w.\"'`\\]+\s*,\s*)*"  # truncate silver.x, bronze.y
 TABELA_DA_BRONZE = rf"{ASPAS}(?:bronze{ASPAS}\.|(?:api_respostas|log_execucao)\b)"
 TABELA_DO_LOG = rf"{ASPAS}(?:bronze{ASPAS}\.{ASPAS})?log_execucao\b"  # aceita update (spec §4.1)
+MESMO_INSERT = r"(?:(?!\binsert\s+into\b)[^;])*"  # até o ; ou o próximo insert
 ESCRITA_NA_BRONZE = re.compile(
-    rf"\bdelete\s+from\s+(?:only\s+)?{TABELA_DA_BRONZE}"
+    rf"\b(?:delete\s+from|merge\s+into)\s+(?:only\s+)?{TABELA_DA_BRONZE}"
     rf"|\bupdate\s+(?:only\s+)?(?!{TABELA_DO_LOG}){TABELA_DA_BRONZE}"
+    rf"|\binsert\s+into\s+(?!{TABELA_DO_LOG}){TABELA_DA_BRONZE}"
+    rf"{MESMO_INSERT}\bon\s+conflict\b{MESMO_INSERT}\bdo\s+update\b"
+    rf"|\balter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?{TABELA_DA_BRONZE}[^;]*\b(?:drop|rename)\b"
     r"|\b(?:truncate(?:\s+table)?|drop\s+table(?:\s+if\s+exists)?)\s+(?:only\s+)?"
-    rf"{OUTROS_DA_LISTA}{TABELA_DA_BRONZE}"
+    rf"{OUTROS_DA_LISTA}(?:only\s+)?{TABELA_DA_BRONZE}"
     rf"|\bdrop\s+schema\s+(?:if\s+exists\s+)?{OUTROS_DA_LISTA}{ASPAS}bronze\b",
     re.IGNORECASE,
 )
-# O nó Postgres do n8n também apaga e altera sem SQL, pela operação escolhida na tela.
-OPERACAO_DO_N8N = re.compile(r"\boperation\W{1,12}(?:deleteTable|update|upsert)\b")
+# Os nós Postgres e Supabase do n8n também apagam e alteram sem SQL, pela operação escolhida na tela.
+MCP_DO_N8N = re.compile(r"mcp__.*n8n")  # o local e o n8n Cloud, que pode entrar com outro nome
+OPERACAO_DO_N8N = re.compile(r"\boperation\W{1,12}(?:delete(?:Table)?|update|upsert)\b")
 CITA_BRONZE = re.compile(r"\b(?:bronze|api_respostas|log_execucao)\b", re.IGNORECASE)
 REMOVE_ITEM = re.compile(
     r"\b(?:Remove-Item|rm|ri|del|erase|rd|rmdir)\b(?=.*\s-r\w*)(?=.*\s-fo\w*)", re.IGNORECASE | re.DOTALL
@@ -426,7 +431,7 @@ def motivo_do_bloqueio(evento: dict) -> str | None:
             return MOTIVO_BUSCA
     if ferramenta.startswith("mcp__") and ESCRITA_NA_BRONZE.search(entrada.get("query") or ""):
         return MOTIVO_BRONZE
-    if ferramenta.startswith("mcp__n8n") and destroi_a_bronze_pelo_n8n(entrada):
+    if MCP_DO_N8N.match(ferramenta) and destroi_a_bronze_pelo_n8n(entrada):
         return MOTIVO_BRONZE
     if ferramenta in ("Bash", "PowerShell"):
         return motivo_no_comando(entrada.get("command", ""), cwd, ferramenta == "PowerShell")

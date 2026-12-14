@@ -287,6 +287,20 @@ def test_acao_destrutiva_bloqueada(ferramenta, comando, trecho_do_motivo):
         ("update bronze.log_execucao_antigo set status = 'erro'", True),
         ("update bronze.log_execucao set status = 'erro'; update bronze.api_respostas set id = 1", True),
         ("update bronze.log_execucao set status = 'erro'; delete from bronze.log_execucao", True),
+        # O upsert também altera a resposta guardada.
+        ("insert into bronze.api_respostas (id) values (1) on conflict (id) do update set id = 2", True),
+        ("insert into bronze.api_respostas (id) values (1) on conflict do nothing", False),
+        ("insert into bronze.log_execucao (id) values (1) on conflict (id) do update set id = 2", False),
+        (
+            "insert into bronze.api_respostas (id) values (1) on conflict do nothing\n"
+            "insert into silver.dim_uf (id) values (1) on conflict (id) do update set id = 2",
+            False,
+        ),
+        ("alter table bronze.api_respostas drop column payload", True),
+        ("alter table if exists only bronze.api_respostas rename to antiga", True),
+        ("alter table bronze.api_respostas add column if not exists obs text", False),
+        ("merge into bronze.api_respostas a using x on true when matched then delete", True),
+        ("truncate silver.dim_uf, only bronze.api_respostas", True),
         ("insert into bronze.api_respostas (fonte) values ('IBGE')", False),
         ("create table if not exists bronze.api_respostas (id bigint)", False),
         ("select count(*) from bronze.api_respostas", False),
@@ -322,14 +336,16 @@ def no_workflow(**parametros) -> list[dict]:
 )
 def test_mcp_do_n8n_nao_destroi_a_bronze(sql, bloqueia):
     for entrada in no_workflow(operation="executeQuery", query=sql):
-        resultado = motivo("mcp__n8n-mcp__update_workflow", **entrada)
-        assert ("append-only" in (resultado or "")) is bloqueia
+        for servidor in ("n8n-mcp", "claude_ai_n8n"):  # o local e, no D5, o n8n Cloud
+            resultado = motivo(f"mcp__{servidor}__update_workflow", **entrada)
+            assert ("append-only" in (resultado or "")) is bloqueia
 
 
 @pytest.mark.parametrize(
     ("operacao", "schema", "bloqueia"),
     [
         ("deleteTable", "bronze", True),
+        ("delete", "bronze", True),  # nó Supabase
         ("update", "bronze", True),
         ("upsert", "bronze", True),
         ("insert", "bronze", False),
@@ -352,6 +368,7 @@ def test_no_postgres_do_n8n_sem_sql_tambem_e_conferido(operacao, schema, bloquei
         "mcp__n8n-mcp__create_workflow_from_code",
         "mcp__n8n-mcp__update_workflow",
         "mcp__n8n-mcp__execute_workflow",
+        "mcp__claude_ai_n8n__update_workflow",
     ],
 )
 def test_settings_passa_os_mcps_pelo_proteger(ferramenta):

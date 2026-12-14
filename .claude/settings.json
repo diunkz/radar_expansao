@@ -42,7 +42,7 @@
         ]
       },
       {
-        "matcher": "mcp__.*__(execute_sql|apply_migration)|mcp__n8n.*",
+        "matcher": "mcp__.*__(execute_sql|apply_migration)|mcp__.*n8n.*",
         "hooks": [
           {
             "type": "command",
