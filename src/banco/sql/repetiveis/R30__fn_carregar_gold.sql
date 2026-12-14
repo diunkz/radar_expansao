@@ -25,6 +25,8 @@ declare
   v_meses_ipca  bigint;
   v_ipca        numeric;
   v_pib_atipico numeric;    -- quantas vezes a mediana do estado
+  v_lojas       int;        -- cidades na recomendação
+  v_por_regiao  int;        -- máximo delas na mesma região imediata
 begin
   perform pg_advisory_xact_lock(hashtext('gold.fn_carregar_gold'));
 
@@ -74,6 +76,14 @@ begin
   where t.perfil = 'proximidade' and t.item_id = 'aviso_pib_atipico';
   if v_pib_atipico is null then
     raise exception 'A gold.metodologia_ranking está sem o limite do aviso de PIB atípico.';
+  end if;
+  select max(t.valor_max) filter (where t.item_id = 'recomendacao_lojas'),
+         max(t.valor_max) filter (where t.item_id = 'recomendacao_por_regiao')
+    into v_lojas, v_por_regiao
+  from gold.metodologia_ranking t
+  where t.perfil = 'proximidade';
+  if v_lojas is null or v_por_regiao is null then
+    raise exception 'A gold.metodologia_ranking está sem o número de lojas ou o limite por região da recomendação.';
   end if;
   -- Nome de região escrito errado não excluiria ninguém, e o ranking sairia sem avisar.
   if not exists (
@@ -198,7 +208,7 @@ begin
   avaliadas as (
     -- Vale o primeiro motivo que falhar. O alerta de diluição não tira ninguém do ranking.
     select
-      i.*, g.penalidade, g.versao,
+      i.*, g.penalidade, g.versao, m.regiao_imediata_id, m.regiao_imediata_nome,
       case
         when i.eh_capital then 'capital'
         when g.regiao_do_cliente = any (m.regioes_metropolitanas) then 'regiao_atual_do_cliente'
@@ -213,7 +223,7 @@ begin
   notas as (
     -- Nota de 0 a 100 pela posição entre as elegíveis.
     select
-      a.municipio_id, a.uf_sigla, a.populacao,
+      a.municipio_id, a.uf_sigla, a.regiao_imediata_id, a.populacao,
       round((100 * percent_rank() over (order by a.cresc_pop_aa_pct))::numeric, 1)     as crescimento,
       round((100 * percent_rank() over (order by a.pct_pop_60_mais))::numeric, 1)      as envelhecimento,
       round((100 * percent_rank() over (order by a.renda_mensal_por_pessoa_reais))::numeric, 1) as renda,
@@ -247,6 +257,19 @@ begin
       rank() over (order by round(b.base_oficial, 1) desc, b.populacao desc)           as sem_penalidade
     from bases b
   ),
+  por_regiao as (
+    select
+      p.municipio_id, p.nacional,
+      row_number() over (partition by p.regiao_imediata_id order by p.nacional, p.municipio_id)
+        as lugar_na_regiao
+    from posicoes p
+  ),
+  recomendadas as (
+    -- Desce o ranking e pula a cidade quando a região imediata dela já completou o limite.
+    select v.municipio_id, row_number() over (order by v.nacional, v.municipio_id) as posicao
+    from por_regiao v
+    where v.lugar_na_regiao <= v_por_regiao
+  ),
   gravadas as (
     insert into gold.ranking_expansao
       (municipio_id, municipio_nome, uf_sigla, regiao_nome, elegivel, motivo_inelegibilidade,
@@ -254,16 +277,19 @@ begin
        nota_base, fator_penalidade, nota_final,
        posicao_nacional, posicao_uf, posicao_pesos_iguais, posicao_sem_penalidade,
        populacao, cresc_pop_aa_pct, pct_pop_60_mais, pib_per_capita_reais, densidade_hab_km2,
-       alerta_diluicao, versao_metodologia, renda_mensal_por_pessoa_reais, pib_atipico)
+       alerta_diluicao, versao_metodologia, renda_mensal_por_pessoa_reais, pib_atipico,
+       regiao_imediata_id, regiao_imediata_nome, posicao_recomendada)
     select
       a.municipio_id, a.municipio_nome, a.uf_sigla, a.regiao_nome, a.motivo is null, a.motivo,
       p.crescimento, p.envelhecimento, p.renda, p.densidade, p.escala,
       p.base_oficial, p.fator, p.nota_final,
       p.nacional, p.na_uf, p.com_pesos_iguais, p.sem_penalidade,
       a.populacao, a.cresc_pop_aa_pct, a.pct_pop_60_mais, a.pib_per_capita_reais, a.densidade_hab_km2,
-      a.alerta_diluicao, a.versao, a.renda_mensal_por_pessoa_reais, a.pib_atipico
+      a.alerta_diluicao, a.versao, a.renda_mensal_por_pessoa_reais, a.pib_atipico,
+      a.regiao_imediata_id, a.regiao_imediata_nome, c.posicao
     from avaliadas a
     left join posicoes p on p.municipio_id = a.municipio_id
+    left join recomendadas c on c.municipio_id = a.municipio_id and c.posicao <= v_lojas
     returning 1
   )
   select count(*) into linhas from gravadas;
@@ -271,6 +297,12 @@ begin
   if not exists (select 1 from gold.ranking_expansao r where r.elegivel)
      or exists (select 1 from gold.ranking_expansao r where r.elegivel and r.nota_final is null) then
     raise exception 'O ranking ficou vazio ou com cidade sem nota. Confira a silver e a metodologia.';
+  end if;
+  if exists (select 1 from gold.ranking_expansao r where r.elegivel and r.regiao_imediata_id is null) then
+    raise exception 'Há cidade elegível sem região imediata. Rode a carga da silver.';
+  end if;
+  if (select count(r.posicao_recomendada) from gold.ranking_expansao r) <> v_lojas then
+    raise exception 'Não há regiões para recomendar % cidades. Confira os itens recomendacao_* da metodologia.', v_lojas;
   end if;
   return next;
 

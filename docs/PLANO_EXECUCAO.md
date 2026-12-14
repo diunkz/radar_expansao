@@ -58,7 +58,7 @@ D1 docs ─► D2 DDL ─► D2/D3 bronze ─► D3 silver ─► D4 gold ─►
 **Banco (Supabase)**
 - [ ] `bronze`, `silver`, `gold` populadas **no projeto oficial** (`migrar --status` sem pendências)
 - [ ] Query de rastreabilidade (spec §9) funcionando
-- [ ] Checagens Q1–Q16 ✅ (Q15 é informativa: efeito da penalidade conhecido)
+- [ ] Checagens Q1–Q17 ✅ (Q15 é informativa: efeito da penalidade conhecido)
 
 **Automação**
 - [ ] `n8n/radar_expansao_semanal.json` no repo

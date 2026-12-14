@@ -1,4 +1,4 @@
--- Metodologia do ranking v1.3 (prd.md §5, spec §6.3): pesos, filtros, penalidade de diluição e avisos.
+-- Metodologia do ranking v1.4 (prd.md §5, spec §6.3): pesos, filtros, penalidade, aviso e recomendação.
 -- Mudou peso, filtro ou fator? Primeiro prd.md e spec.md, depois aqui, com versao nova.
 
 with pesos (perfil, item_id, peso) as (
@@ -53,7 +53,13 @@ itens (item_id, item_tipo, descricao, indicador_fonte, valor_min, valor_max, fat
      'A economia por habitante está encolhendo. Sem o desconto, o critério de maior peso premiaria essa cidade.'),
     ('aviso_pib_atipico', 'aviso', 'Aviso quando o PIB por habitante é muito maior que o da cidade típica do estado (limite em número de vezes)',
      'IBGE 5938 var 37 + população do mesmo ano', null, 3, null, 'PN-02',
-     'Um PIB tão acima do normal pode vir de poucas atividades grandes, como petróleo, mineração ou porto. O alerta de diluição fica pouco confiável. Não muda a nota.')
+     'Um PIB tão acima do normal pode vir de poucas atividades grandes, como petróleo, mineração ou porto. O alerta de diluição fica pouco confiável. Não muda a nota.'),
+    ('recomendacao_lojas', 'recomendacao', 'Quantas cidades entram na recomendação: uma por loja do plano de 2027',
+     'Plano do cliente', null, 5, null, 'PN-12',
+     'O cliente vai abrir 5 lojas. O ranking completo continua na tela.'),
+    ('recomendacao_por_regiao', 'recomendacao', 'Máximo de cidades da mesma região imediata na recomendação',
+     'IBGE localidades (regiões imediatas)', null, 1, null, 'PN-03',
+     'Região imediata reúne cidades em que as pessoas se deslocam para compras, trabalho e saúde. Duas lojas ali poderiam dividir o mesmo cliente. Não muda a nota nem a posição.')
 ),
 perfis (perfil, nota_do_perfil) as (
   values
@@ -70,7 +76,7 @@ select
   case itens.item_id when 'filtro_regiao_cliente' then 'Região Metropolitana de São Paulo' end,
   itens.fator, itens.principio,
   case when itens.item_tipo = 'criterio' then perfis.nota_do_perfil else '' end || itens.justificativa,
-  'v1.3'
+  'v1.4'
 from perfis
 cross join itens
 left join pesos on pesos.perfil = perfis.perfil and pesos.item_id = itens.item_id

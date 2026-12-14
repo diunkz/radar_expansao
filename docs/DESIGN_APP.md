@@ -27,7 +27,7 @@ Regra de gráfico: **cinza para o contexto, cor para o que importa** (ex.: Top 1
 ## 3. Estrutura (st.navigation, layout `wide`, ícones Material)
 | Página | Ícone | Bloco "uau" | Componentes |
 |---|---|---|---|
-| **Ranking** (início) | `:material/radar:` | **Cartões do Top 5**: posição grande, cidade/UF, nota, 2 "chips" de por quê (`st.badge` ou texto com ícone) e ⚠️ −10% se houver diluição | Faixa do semáforo (4 pílulas + leitura) · `st.metric` ×4 · cartões Top 5 (`st.container(border=True)` em `st.columns(5)`) · `st.dataframe` com `column_config.ProgressColumn` nas 5 notas e coluna de alerta · filtros na sidebar (Região, UF, faixa) |
+| **Ranking** (início) | `:material/radar:` | **Cartões do Top 5 recomendado** (1 por região imediata): ordem grande, posição no ranking, cidade/UF, nota, 2 "chips" de por quê (`st.badge` ou texto com ícone) e ⚠️ −10% se houver diluição | Faixa do semáforo (4 pílulas + leitura) · `st.metric` ×4 · cartões Top 5 (`st.container(border=True)` em `st.columns(5)`) · `st.dataframe` com `column_config.ProgressColumn` nas 5 notas e coluna de alerta · filtros na sidebar (Região, UF, faixa) |
 | **Município** | `:material/location_city:` | **Gráfico radar (Scatterpolar) das 5 notas** da cidade × mediana dos elegíveis: o "radar" do nome | Seletor com busca · cartões população, densidade, renda das famílias, PIB per capita (vs. média da UF) · "Cresce em gente × cresce em economia" (2 barras lado a lado, vermelho se diluindo) · posição nacional/UF · motivo se inelegível |
 | **Simulador** | `:material/tune:` | **Slope chart**: posição no perfil oficial × no perfil escolhido, linhas coloridas para quem entra/sai do Top 10 | Botões segmentados (`st.segmented_control`) Proximidade / Pesos iguais / Premium · sliders · `st.toggle` "Aplicar penalidade de diluição" · chips "Entraram" / "Saíram" |
 | **Cenário** | `:material/monitoring:` | **Semáforo grande** com os 4 sinais e a frase-recomendação (em Cautela: "segurar o caixa") | 3 gráficos de linha pequenos (Selic, dólar, IPCA geral × farma) com o último valor anotado e a **faixa da meta** de inflação sombreada |
@@ -38,6 +38,7 @@ Regra de gráfico: **cinza para o contexto, cor para o que importa** (ex.: Top 1
 - Por quê: **"Cresce 2,1% ao ano (nota 96) e tem 1.850 hab./km² (nota 91)."**
 - Diluição: **"⚠️ População +1,8% a.a., economia +0,6% a.a. real: a economia por habitante está encolhendo. Nota −10%."**
 - PIB atípico (ℹ️, cinza, nunca vermelho: é aviso sobre o dado, não defeito da cidade): **"PIB atípico: o PIB por habitante passa de 3 vezes o da cidade típica do estado, o que pode vir de poucas atividades grandes. O alerta de diluição é pouco confiável aqui; confira antes de decidir."**
+- Cidade pulada na recomendação (na tabela, ℹ️ cinza): **"Mesma região de Balneário Camboriú, que já está na recomendação."**
 - Região do cliente (município inelegível): **"Fora do ranking: a Vitalis já atua nesta região."**
 - Vazio: **"Nenhuma cidade com esses filtros. Tente ampliar a faixa de população."**
 - Erro de banco: **"Não conseguimos ler os dados agora. Tente em 1 minuto."** (detalhe técnico só no log).

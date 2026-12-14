@@ -2,7 +2,7 @@
 
 > Este arquivo é o **manual de instruções** de qualquer IA que trabalhe neste repositório (Claude Code, Claude, ChatGPT, Cursor…).
 > O Claude Code carrega este arquivo automaticamente via `CLAUDE.md`. Para outras IAs: **cole este arquivo no início da conversa**.
-> Versão v1.3 — 13/12/2026 (alinhada ao `prd.md` e ao `spec.md` v1.3; inclui a base de negócio `docs/negocio/` e o subagente de revisão).
+> Versão v1.4 — 13/12/2026 (alinhada ao `prd.md` e ao `spec.md` v1.4; inclui a base de negócio `docs/negocio/` e o subagente de revisão).
 > Não sabe em que arquivo está uma informação? Veja o mapa no **§12**.
 
 ---
@@ -151,7 +151,7 @@ Restrições: siga agents.md; não altere o modelo sem atualizar o spec.
 
 - **Fonte da verdade, nesta ordem:** `prd.md` → `spec.md` → `docs/TAREFAS.md` (tarefas com critério de aceite) → código. Código que não aponta para uma tarefa e uma seção do spec não entra.
 - **Ciclo:** `/tarefa Tnn` → plano → ok do humano → código → `/validar` → revisor (subagente) → commit → `/registrar-prompt`. Detalhes em `docs/COMO_TRABALHAMOS.md`.
-- **Portões:** `ruff` (formatação e lint, aplicado pelo hook a cada edição), `pytest` (regras críticas: parse, lotes, percentil, penalidade, sinais) e checagens Q1–Q16.
+- **Portões:** `ruff` (formatação e lint, aplicado pelo hook a cada edição), `pytest` (regras críticas: parse, lotes, percentil, penalidade, sinais) e checagens Q1–Q17.
 - **App:** visual e textos seguem `docs/DESIGN_APP.md`.
 
 ## 11. Conhecimento de negócio (Datacast) — como usar

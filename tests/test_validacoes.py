@@ -19,6 +19,7 @@ def metodologia(**mudanca) -> list[dict]:
             "criterios": 5,
             "faixas": 1,
             "avisos": 1,
+            "recomendacoes": 2,
             "na_regiao": 39,
         }
         for perfil in ("pesos_iguais", "premium", "proximidade")
@@ -39,6 +40,7 @@ def metodologia(**mudanca) -> list[dict]:
         (metodologia(criterios=4), False),
         (metodologia(faixas=0), False),
         (metodologia(avisos=0), False),
+        (metodologia(recomendacoes=1), False),
         (metodologia(na_regiao=38), False),  # a lista de regiões do IBGE veio incompleta
         (metodologia(na_regiao=1), False),  # só a capital
         (metodologia()[:2], False),
@@ -57,10 +59,11 @@ def banco(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("na_silver", "na_api", "passa"), [(5571, 5571, True), (5570, 5571, False), (0, None, False)]
+    ("na_silver", "na_api", "regioes_erradas", "passa"),
+    [(5571, 5571, 0, True), (5570, 5571, 1, False), (0, 0, 0, False), (5571, 5571, 1, False)],
 )
-def test_q1(banco, na_silver, na_api, passa):
-    banco([{"na_silver": na_silver, "na_api": na_api}])
+def test_q1(banco, na_silver, na_api, regioes_erradas, passa):
+    banco([{"na_silver": na_silver, "na_api": na_api, "regioes_erradas": regioes_erradas}])
     assert validacoes.checar_q1(None).passou is passa
 
 
@@ -187,6 +190,17 @@ CERTO = {
         "alertas_errados": 0,
         "avisos_errados": 0,
         "outra_versao": 0,
+        "posicoes_erradas": 0,
+    },
+    validacoes.checar_q17: {
+        "lojas": 5,
+        "recomendadas": 5,
+        "inelegiveis": 0,
+        "fora_de_ordem": 0,
+        "regioes_repetidas": 0,
+        "puladas_sem_motivo": 0,
+        "regioes_divergentes": 0,
+        "por_regiao": 1,
     },
 }
 
@@ -231,6 +245,14 @@ def test_gold_certa_passa(banco, checar):
         (validacoes.checar_q14, {"avisos_errados": 1}),
         (validacoes.checar_q14, {"outra_versao": 1}),
         (validacoes.checar_q14, {"elegiveis": 0}),
+        (validacoes.checar_q14, {"posicoes_erradas": 1}),
+        (validacoes.checar_q17, {"regioes_divergentes": 1}),
+        (validacoes.checar_q17, {"recomendadas": 4}),
+        (validacoes.checar_q17, {"lojas": None, "recomendadas": 0}),
+        (validacoes.checar_q17, {"inelegiveis": 1}),
+        (validacoes.checar_q17, {"fora_de_ordem": 1}),
+        (validacoes.checar_q17, {"regioes_repetidas": 1}),
+        (validacoes.checar_q17, {"puladas_sem_motivo": 1}),
     ],
 )
 def test_gold_errada_falha(banco, checar, mudanca):

@@ -39,11 +39,20 @@ INDICADORES_DO_CENSO = (
 )
 
 SQL_Q1 = """
+with api as (
+  select x
+  from jsonb_array_elements((select payload from bronze.api_respostas
+                              where fonte = 'IBGE' and parametros->>'recurso' = 'municipios'
+                                and parametros->>'view' = 'nivelado'
+                              order by ingerido_em desc, id desc limit 1)) x
+)
 select
   (select count(*) from silver.dim_municipio) as na_silver,
-  (select jsonb_array_length(payload) from bronze.api_respostas
-    where fonte = 'IBGE' and parametros->>'recurso' = 'municipios'
-    order by ingerido_em desc, id desc limit 1) as na_api
+  (select count(*) from api) as na_api,
+  (select count(*) from api
+   left join silver.dim_municipio m on m.municipio_id = (api.x->>'municipio-id')::int
+   where m.regiao_imediata_id is null
+      or m.regiao_imediata_id <> (api.x->>'regiao-imediata-id')::int) as regioes_erradas
 """
 
 SQL_ANO_MAIS_RECENTE = """
@@ -92,6 +101,7 @@ select
     as criterios,
   count(*) filter (where item_id = 'filtro_populacao' and valor_min < valor_max) as faixas,
   count(*) filter (where item_id = 'aviso_pib_atipico' and valor_max > 0) as avisos,
+  count(*) filter (where item_tipo = 'recomendacao' and valor_max >= 1) as recomendacoes,
   (select count(*) from silver.dim_municipio m
     where max(t.valor_texto) filter (where t.item_id = 'filtro_regiao_cliente')
           = any (m.regioes_metropolitanas)) as na_regiao
@@ -105,12 +115,13 @@ MINIMO_NA_REGIAO_DO_CLIENTE = 39
 
 
 def checar_q1(engine: Engine) -> Resultado:
-    """A dimensão tem os mesmos municípios da API de localidades."""
+    """A dimensão tem os mesmos municípios da API de localidades, cada um na região imediata certa."""
     linha = db.executar_sql(engine, SQL_Q1)[0]
-    passou = bool(linha["na_api"]) and linha["na_silver"] == linha["na_api"]
-    return Resultado(
-        "Q1", "Municípios na dimensão", passou, f"silver {linha['na_silver']}, API {linha['na_api']}"
+    passou = bool(linha["na_api"]) and linha["na_silver"] == linha["na_api"] and linha["regioes_erradas"] == 0
+    detalhe = (
+        f"silver {linha['na_silver']}, API {linha['na_api']}, {linha['regioes_erradas']} com região errada"
     )
+    return Resultado("Q1", "Municípios na dimensão", passou, detalhe)
 
 
 def _checar_ano_mais_recente(
@@ -174,7 +185,7 @@ def checar_q16(engine: Engine) -> Resultado:
 
 
 def checar_q5(engine: Engine) -> Resultado:
-    """Cada um dos 3 perfis tem os 5 pesos somando 1, os filtros, a penalidade e o aviso válidos."""
+    """Cada um dos 3 perfis tem os 5 pesos somando 1, os filtros, a penalidade, o aviso e a recomendação."""
     linhas = db.executar_sql(engine, SQL_Q5)
     passou = len(linhas) == 3 and all(
         linha["soma_pesos"] == 1
@@ -182,6 +193,7 @@ def checar_q5(engine: Engine) -> Resultado:
         and linha["faixas"] == 1
         and linha["penalidades"] == 1
         and linha["avisos"] == 1
+        and linha["recomendacoes"] == 2
         and linha["na_regiao"] >= MINIMO_NA_REGIAO_DO_CLIENTE
         and 0 < (linha["fator"] or 0) < 0.5
         for linha in linhas
@@ -332,6 +344,13 @@ medianas as (
   from fila
   where lugar in ((total + 1) / 2, (total + 2) / 2)
   group by uf_sigla
+),
+posicoes as (
+  select posicao_nacional, posicao_uf,
+         rank() over (order by nota_final desc, populacao desc) as nacional,
+         rank() over (partition by uf_sigla order by nota_final desc, populacao desc) as na_uf
+  from gold.ranking_expansao
+  where elegivel
 )
 select
   count(*) as elegiveis,
@@ -354,6 +373,9 @@ select
    where i.pib_atipico is distinct from (i.pib_per_capita_reais / d.pib_pc > a.valor_max)
       or g.pib_atipico is distinct from i.pib_atipico
   ) as avisos_errados,
+  (select count(*) from posicoes p
+    where p.posicao_nacional is distinct from p.nacional or p.posicao_uf is distinct from p.na_uf
+  ) as posicoes_erradas,
   count(*) filter (where r.versao_metodologia is distinct from t.versao) as outra_versao
 from gold.ranking_expansao r
 cross join (select fator, versao from gold.metodologia_ranking
@@ -366,6 +388,45 @@ select round(100.0 * count(*) filter (where alerta_diluicao) / nullif(count(*), 
        count(*) filter (where posicao_sem_penalidade <= 10 and posicao_nacional > 10) as trocas
 from gold.ranking_expansao
 where elegivel
+"""
+
+# Confere a regra pelo avesso: ninguém repetido na região, e toda cidade pulada tem vizinha melhor na lista.
+SQL_Q17 = """
+with regra as (
+  select max(valor_max) filter (where item_id = 'recomendacao_lojas')      as lojas,
+         max(valor_max) filter (where item_id = 'recomendacao_por_regiao') as por_regiao
+  from gold.metodologia_ranking
+  where perfil = 'proximidade'
+),
+lista as (
+  select * from gold.ranking_expansao where posicao_recomendada is not null
+)
+select
+  g.lojas, g.por_regiao,
+  (select count(*) from lista) as recomendadas,
+  (select count(*) from lista l where not l.elegivel) as inelegiveis,
+  (select count(*) from lista l
+    where l.posicao_recomendada
+          <> (select count(*) from lista o 
+               where (o.posicao_nacional, o.municipio_id) <= (l.posicao_nacional, l.municipio_id))
+  ) as fora_de_ordem,
+  (select count(*) from (select 1 from lista l join silver.dim_municipio m using (municipio_id)
+                         group by m.regiao_imediata_id having count(*) > g.por_regiao) x
+  ) as regioes_repetidas,
+  (select count(*)
+   from gold.ranking_expansao r
+   join silver.dim_municipio m using (municipio_id)
+   where r.posicao_recomendada is null
+     and r.posicao_nacional < (select max(l.posicao_nacional) from lista l)
+     and (select count(*) from lista l join silver.dim_municipio n using (municipio_id)
+          where n.regiao_imediata_id = m.regiao_imediata_id and l.posicao_nacional < r.posicao_nacional)
+         < g.por_regiao
+  ) as puladas_sem_motivo,
+  (select count(*) from gold.ranking_expansao r join silver.dim_municipio m using (municipio_id)
+    where (r.regiao_imediata_id, r.regiao_imediata_nome)
+          is distinct from (m.regiao_imediata_id, m.regiao_imediata_nome)
+  ) as regioes_divergentes
+from regra g
 """
 
 
@@ -469,6 +530,7 @@ def checar_q14(engine: Engine) -> Resultado:
             ("fora_de_ordem", "notas fora de ordem"),
             ("alertas_errados", "alertas errados"),
             ("avisos_errados", "avisos de PIB atípico errados"),
+            ("posicoes_erradas", "posições que não batem com a nota"),
             ("outra_versao", "calculadas com outra versão da metodologia: recarregue a gold"),
         )
         if x[chave]
@@ -484,6 +546,26 @@ def checar_q15(engine: Engine) -> Resultado:
     revisar = pct is None or not 5 <= pct <= 60 or trocas > 3
     detalhe = f"{pct}% das elegíveis com alerta, penalidade tira {trocas} do Top 10"
     return Resultado("Q15", "Alcance do alerta", True, detalhe + (": REVISAR COM O SQUAD" if revisar else ""))
+
+
+def checar_q17(engine: Engine) -> Resultado:
+    """O Top 5 recomendado desce o ranking sem repetir região imediata e sem pular ninguém à toa."""
+    x = db.executar_sql(engine, SQL_Q17)[0]
+    problemas = [
+        f"{x[chave]} {texto}"
+        for chave, texto in (
+            ("inelegiveis", "inelegíveis"),
+            ("fora_de_ordem", "fora de ordem"),
+            ("regioes_repetidas", "regiões repetidas"),
+            ("puladas_sem_motivo", "puladas sem motivo"),
+            ("regioes_divergentes", "com região diferente da silver"),
+        )
+        if x[chave]
+    ]
+    if not x["lojas"] or x["recomendadas"] != x["lojas"]:
+        problemas.append(f"{x['recomendadas']} cidades para {x['lojas'] or 0} lojas")
+    detalhe = "; ".join(problemas) or f"{x['recomendadas']} cidades, no máximo {x['por_regiao']} por região"
+    return Resultado("Q17", "Top 5 recomendado", not problemas, detalhe)
 
 
 # A gold só é recarregada se estas passarem: dado ruim na silver não chega à tela do cliente.
@@ -505,6 +587,7 @@ DEPOIS_DA_GOLD: list[Callable[[Engine], Resultado]] = [
     checar_q13,
     checar_q14,
     checar_q15,
+    checar_q17,
 ]
 
 

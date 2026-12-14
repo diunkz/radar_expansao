@@ -66,7 +66,7 @@ def test_pesos_filtros_e_penalidade_vem_da_metodologia():
     """Todo item que a gold procura existe no seed, e nenhum peso ou filtro aparece na função."""
     seed = next(m.sql for m in migrar.listar_migrations() if "insert into gold.metodologia_ranking" in m.sql)
     itens = set(re.findall(r"t\.item_id = '(\w+)'", GOLD))
-    assert len(itens) == 9
+    assert len(itens) == 11
     assert all(f"'{item}'" in seed for item in itens)
     ranking = GOLD[GOLD.index("etapa := 'ranking_expansao'") : GOLD.index("etapa := 'contexto_macro'")]
     assert not re.search(r"\b(0\.\d+|50000|500000)\b", ranking)
@@ -97,6 +97,22 @@ def test_regiao_do_cliente_e_aviso_ausentes_param_a_carga():
     inicio = GOLD[: GOLD.index("truncate ")]
     assert "A região do cliente em gold.metodologia_ranking não existe na lista do IBGE" in inicio
     assert "sem o limite do aviso de PIB atípico" in inicio
+
+
+def test_recomendacao_nao_muda_a_nota_nem_a_posicao():
+    """prd.md §5.7: a região imediata só entra depois das posições prontas, e pelo código, não pelo nome."""
+    assert "partition by p.regiao_imediata_id order by p.nacional, p.municipio_id" in GOLD
+    assert "v.lugar_na_regiao <= v_por_regiao" in GOLD and "c.posicao <= v_lojas" in GOLD
+    notas = GOLD[GOLD.index("notas as (") : GOLD.index("por_regiao as (")]
+    assert "partition by b.regiao_imediata" not in notas and "regiao_imediata_nome" not in notas
+    assert "v_por_regiao" not in notas and "v_lojas" not in notas
+
+
+def test_recomendacao_incompleta_desfaz_a_carga():
+    inicio = GOLD.index("truncate ")
+    assert "sem o número de lojas ou o limite por região" in GOLD[:inicio]
+    assert "Há cidade elegível sem região imediata" in GOLD[inicio:]
+    assert "Não há regiões para recomendar" in GOLD[inicio:]
 
 
 def test_so_a_nota_final_e_arredondada():
@@ -140,11 +156,23 @@ def test_resumo_mostra_top_10_penalidade_e_estabilidade(monkeypatch, capsys, man
             {"cidade": "Beta-MG", "posicao_sem_penalidade": 5, "posicao_nacional": 32}
         ],
         executar.MOMENTO: [],
+        executar.RECOMENDADAS: [
+            {
+                "posicao_recomendada": lugar,
+                "posicao_nacional": posicao,
+                "cidade": cidade,
+                "nota_final": 81,
+                "regiao_imediata_nome": "Alfa",
+                "por_regiao": 1,
+            }
+            for lugar, posicao, cidade in ((1, 1, "Alfa-SP"), (None, 2, "Gama-SP"))
+        ],
     }
     monkeypatch.setattr(executar.db, "executar_sql", lambda _, sql: respostas[sql])
     executar.mostrar_resultado(None)
     saida = capsys.readouterr().out
     assert "Alfa-SP" in saida and "PIB atípico" in saida
+    assert re.search(r"1ª loja +Alfa-SP", saida) and re.search(r"pulada +Gama-SP", saida)
     assert f"{mantidas} das 10 continuam no Top 10: {leitura}" in saida
     assert "Sem a penalidade, 9 das 10 continuam" in saida
     assert "Beta-MG (5º para 32º)" in saida

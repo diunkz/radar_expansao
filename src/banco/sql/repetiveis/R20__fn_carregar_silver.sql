@@ -74,24 +74,25 @@ begin
   ),
   gravadas as (
     insert into silver.dim_municipio as d
-      (municipio_id, municipio_nome, uf_id, regiao_imediata_nome, regiao_intermediaria_nome, eh_capital,
-       regioes_metropolitanas)
+      (municipio_id, municipio_nome, uf_id, regiao_imediata_id, regiao_imediata_nome,
+       regiao_intermediaria_nome, eh_capital, regioes_metropolitanas)
     select (x->>'municipio-id')::int, x->>'municipio-nome', (x->>'UF-id')::smallint,
-           x->>'regiao-imediata-nome', x->>'regiao-intermediaria-nome',
+           (x->>'regiao-imediata-id')::int, x->>'regiao-imediata-nome', x->>'regiao-intermediaria-nome',
            exists (select 1 from silver.vw_capitais c where c.municipio_id = (x->>'municipio-id')::int),
            coalesce(p.nomes, '{}')
     from jsonb_array_elements(v_municipios) x
     left join metropoles p on p.municipio_id = (x->>'municipio-id')::int
     on conflict (municipio_id) do update
       set municipio_nome = excluded.municipio_nome, uf_id = excluded.uf_id,
+          regiao_imediata_id = excluded.regiao_imediata_id,
           regiao_imediata_nome = excluded.regiao_imediata_nome,
           regiao_intermediaria_nome = excluded.regiao_intermediaria_nome, eh_capital = excluded.eh_capital,
           regioes_metropolitanas = excluded.regioes_metropolitanas
-      where (d.municipio_nome, d.uf_id, d.regiao_imediata_nome, d.regiao_intermediaria_nome, d.eh_capital,
-             d.regioes_metropolitanas)
-            is distinct from (excluded.municipio_nome, excluded.uf_id, excluded.regiao_imediata_nome,
-                              excluded.regiao_intermediaria_nome, excluded.eh_capital,
-                              excluded.regioes_metropolitanas)
+      where (d.municipio_nome, d.uf_id, d.regiao_imediata_id, d.regiao_imediata_nome,
+             d.regiao_intermediaria_nome, d.eh_capital, d.regioes_metropolitanas)
+            is distinct from (excluded.municipio_nome, excluded.uf_id, excluded.regiao_imediata_id,
+                              excluded.regiao_imediata_nome, excluded.regiao_intermediaria_nome,
+                              excluded.eh_capital, excluded.regioes_metropolitanas)
     returning (xmax = 0) as nova
   )
   select count(*) filter (where nova), count(*) filter (where not nova), 0

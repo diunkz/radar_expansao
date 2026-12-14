@@ -30,6 +30,19 @@ where posicao_nacional <= 10
 order by posicao_nacional
 """
 
+# Quem está acima da última recomendada e ficou de fora tem, na lista, uma cidade da mesma região.
+RECOMENDADAS = """
+select posicao_recomendada, posicao_nacional, municipio_nome || '-' || uf_sigla as cidade, nota_final,
+       regiao_imediata_nome,
+       (select round(valor_max) from gold.metodologia_ranking
+         where perfil = 'proximidade' and item_id = 'recomendacao_por_regiao') as por_regiao
+from gold.ranking_expansao
+where posicao_recomendada is not null
+   or posicao_nacional < (select max(posicao_nacional) from gold.ranking_expansao
+                           where posicao_recomendada is not null)
+order by posicao_nacional
+"""
+
 # Robustez: quantas do Top 10 continuam nele com a outra regra (prd.md §5.5, estável com 7 ou mais).
 ESTABILIDADE = """
 select count(*) filter (where posicao_pesos_iguais <= 10)   as com_pesos_iguais,
@@ -86,6 +99,14 @@ def mostrar_resultado(engine: Engine) -> None:
             f"  {x['posicao_nacional']:>2}º {x['cidade']:<28}{x['nota_base']:>6}{x['alerta']:>10}"
             f"{x['nota_final']:>7}{x['posicao_sem_penalidade']:>13}º{x['posicao_pesos_iguais']:>13}º"
             f"  {x['aviso']}"
+        )
+    recomendadas = db.executar_sql(engine, RECOMENDADAS)
+    print(f"\nRecomendação (no máximo {recomendadas[0]['por_regiao']} por região imediata):")
+    for x in recomendadas:
+        lugar = f"{x['posicao_recomendada']}ª loja" if x["posicao_recomendada"] else "pulada"
+        print(
+            f"  {lugar:<8} {x['cidade']:<28}{x['nota_final']:>6}  {x['posicao_nacional']}º no ranking, "
+            f"região de {x['regiao_imediata_nome']}"
         )
     estabilidade = db.executar_sql(engine, ESTABILIDADE)[0]
     iguais = estabilidade["com_pesos_iguais"]

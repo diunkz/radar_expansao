@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Versão** | v1.3 — 13/12/2026 (renda das famílias, aviso de PIB atípico e região do cliente: D-17 a D-19) · v1.2 (v1.1 + penalidade de diluição na nota, D-15; base de negócio e subagente de revisão; ambientes dev/oficial e migrations versionadas, D-16) |
+| **Versão** | v1.4 — 13/12/2026 (Top 5 recomendado por região imediata, D-20) · v1.3 (renda das famílias, aviso de PIB atípico e região do cliente: D-17 a D-19) · v1.2 (v1.1 + penalidade de diluição na nota, D-15; base de negócio e subagente de revisão; ambientes dev/oficial e migrations versionadas, D-16) |
 | **Relacionados** | `prd.md` (o quê e por quê) · `agents.md` (regras para a IA) · `docs/REFERENCIA_APIS.md` (códigos e pegadinhas testados) · `docs/negocio/` (princípios de negócio PN-01 a PN-14, Datacast) |
 | **Regra de ouro** | Mudou tabela, coluna, regra ou endpoint? **Atualize este arquivo no mesmo commit.** |
 
@@ -186,6 +186,7 @@ create table if not exists silver.dim_municipio (
   municipio_id               int primary key,     -- código IBGE de 7 dígitos
   municipio_nome             text not null,       -- sem o sufixo " - UF"
   uf_id                      smallint not null references silver.dim_uf(uf_id),
+  regiao_imediata_id         int,                 -- V006; a chave é o código: há 510 regiões e 508 nomes
   regiao_imediata_nome       text,
   regiao_intermediaria_nome  text,
   eh_capital                 boolean not null default false,
@@ -315,21 +316,24 @@ create table if not exists gold.ranking_expansao (               -- P1, P2, P6, 
   pib_per_capita_reais    numeric,
   densidade_hab_km2       numeric,
   alerta_diluicao         boolean,
-  versao_metodologia      text not null,     -- ex.: 'v1.3'
+  versao_metodologia      text not null,     -- ex.: 'v1.4'
   calculado_em            timestamptz not null default now(),
   renda_mensal_por_pessoa_reais numeric,     -- V005
-  pib_atipico                   boolean      -- V005: só aviso, não muda a nota (PRD §5.3.1)
+  pib_atipico                   boolean,     -- V005: só aviso, não muda a nota (PRD §5.3.1)
+  regiao_imediata_id            int,         -- V006
+  regiao_imediata_nome          text,        -- V006
+  posicao_recomendada           int          -- V006: 1 a 5 no Top 5 recomendado; nula fora dele (PRD §5.7)
 );
 
 create table if not exists gold.metodologia_ranking (            -- P7, P9 e página "Como calculamos"
   perfil           text not null check (perfil in ('proximidade','pesos_iguais','premium')),
-  item_id          text not null,             -- crescimento, envelhecimento, renda, densidade, escala, filtro_populacao, filtro_capital, filtro_regiao_cliente, filtro_dados, penalidade_diluicao, aviso_pib_atipico
-  item_tipo        text not null check (item_tipo in ('criterio','filtro','ajuste','aviso')),   -- 'aviso' na V005
+  item_id          text not null,             -- crescimento, envelhecimento, renda, densidade, escala, filtro_populacao, filtro_capital, filtro_regiao_cliente, filtro_dados, penalidade_diluicao, aviso_pib_atipico, recomendacao_lojas, recomendacao_por_regiao
+  item_tipo        text not null check (item_tipo in ('criterio','filtro','ajuste','aviso','recomendacao')),   -- 'aviso' na V005, 'recomendacao' na V006
   descricao        text not null,
   indicador_fonte  text,                      -- ex.: 'IBGE 6579 var 9324 + IBGE 4714 var 93'
   peso             numeric,                   -- só para critérios; soma = 1 por perfil
   valor_min        numeric,                   -- só para filtros
-  valor_max        numeric,                   -- no aviso_pib_atipico, o limite (3 vezes a mediana)
+  valor_max        numeric,                   -- no aviso_pib_atipico, o limite (3 vezes a mediana); nos itens recomendacao_*, 5 lojas e 1 por região
   valor_texto      text,                      -- V005: no filtro_regiao_cliente, o nome da região no IBGE
   fator            numeric,                   -- só para ajustes: 0.10 = desconto de 10% na nota (penalidade_diluicao)
   principio        text,                      -- princípio de negócio de origem, ex.: 'PN-02' (docs/negocio/principios_negocio.md)
@@ -433,7 +437,7 @@ offset 0;
 
 ## 6. Regras de transformação — silver → gold (`gold.fn_carregar_gold()`)
 
-**Ordem no pipeline:** silver → checagens Q1, Q2, Q3, Q5, Q8, Q10 e Q16 → gold → demais checagens. Se uma das primeiras falhar, a gold não é recarregada e o app continua com a versão anterior. Essa trava está no Python; o n8n ainda precisa dela (T11). A própria função também para, sem trocar nada, se faltar peso, faixa, penalidade ou limite do aviso na metodologia, se a região do cliente não existir na lista do IBGE, se faltar mês de IPCA no período do PIB, ou se o ranking sair vazio.
+**Ordem no pipeline:** silver → checagens Q1, Q2, Q3, Q5, Q8, Q10 e Q16 → gold → demais checagens. Se uma das primeiras falhar, a gold não é recarregada e o app continua com a versão anterior. Essa trava está no Python; o n8n ainda precisa dela (T11). A própria função também para, sem trocar nada, se faltar peso, faixa, penalidade ou limite do aviso na metodologia, se a região do cliente não existir na lista do IBGE, se faltar mês de IPCA no período do PIB, se o ranking sair vazio, ou se a recomendação sair incompleta.
 
 Executa em **uma transação**: `truncate` + `insert` de 4 tabelas gold (volume pequeno → recarga completa é mais simples e segura). A `metodologia_ranking` é carga fixa do `R12__gold_seeds.sql` (§6.3) e a função **nunca** a trunca: o `migrar` só a repõe quando o arquivo muda.
 
@@ -472,9 +476,10 @@ Executa em **uma transação**: `truncate` + `insert` de 4 tabelas gold (volume 
 6. **Robustez**: `posicao_pesos_iguais` = mesma conta (com penalidade) usando os pesos do perfil `pesos_iguais` (0,20 cada).
 7. `alerta_diluicao`, `pib_atipico` e `densidade_hab_km2` copiados de `indicadores_municipio` para exibição e para o simulador.
 8. Inelegíveis: notas, fator e posições `NULL`, motivo preenchido. **Elegibilidade não depende do alerta** (o alerta só ajusta a nota).
+9. **Top 5 recomendado (D-20)**, depois das posições prontas: `row_number()` dentro de cada `regiao_imediata_id`, por `posicao_nacional` (e `municipio_id`, se empatar); ficam as que estão até o limite do item `recomendacao_por_regiao` (hoje 1); numeradas de novo por `posicao_nacional`, as primeiras `recomendacao_lojas` (hoje 5) recebem `posicao_recomendada`. Notas e posições não mudam.
 
 ### 6.3 `gold.metodologia_ranking`
-Carga fixa (seed) com os critérios, pesos, filtros, o ajuste `penalidade_diluicao` (`item_tipo = 'ajuste'`, `fator = 0.10`, `principio = 'PN-02'`) e as justificativas do `prd.md` §5, **uma linha por (perfil, item)** para os perfis `proximidade` (oficial), `pesos_iguais` e `premium` (tabela do `prd.md` §5.5). Filtros e penalidade repetidos nos três perfis. Cada linha leva o `principio` de negócio de origem (PN-xx). `versao = 'v1.3'`. O item `filtro_regiao_cliente` guarda a região em `valor_texto`, e o `aviso_pib_atipico` (`item_tipo = 'aviso'`), o limite em `valor_max`. Mudou peso ou fator no PRD → muda aqui → muda `versao`.
+Carga fixa (seed) com os critérios, pesos, filtros, o ajuste `penalidade_diluicao` (`item_tipo = 'ajuste'`, `fator = 0.10`, `principio = 'PN-02'`) e as justificativas do `prd.md` §5, **uma linha por (perfil, item)** para os perfis `proximidade` (oficial), `pesos_iguais` e `premium` (tabela do `prd.md` §5.5). Filtros e penalidade repetidos nos três perfis. Cada linha leva o `principio` de negócio de origem (PN-xx). `versao = 'v1.4'`. O item `filtro_regiao_cliente` guarda a região em `valor_texto`, e o `aviso_pib_atipico` (`item_tipo = 'aviso'`), o limite em `valor_max`. Os itens `recomendacao_lojas` e `recomendacao_por_regiao` (`item_tipo = 'recomendacao'`) guardam 5 e 1 em `valor_max`. Mudou peso ou fator no PRD → muda aqui → muda `versao`.
 
 ### 6.4 `gold.contexto_macro`
 | Coluna | Regra |
@@ -523,7 +528,7 @@ Depois de gravar na bronze: `select * from silver.fn_carregar_silver();` e `sele
 
 | Pergunta | Tabela gold | Colunas-chave | Tela |
 |---|---|---|---|
-| P1 Top 5 para 2027 | ranking_expansao | posicao_nacional, nota_* | Ranking |
+| P1 Top 5 para 2027 | ranking_expansao | posicao_recomendada, regiao_imediata_nome, posicao_nacional, posicao_uf, nota_* | Ranking |
 | P2 Top 10 por estado/região | ranking_expansao | posicao_uf, uf_sigla, regiao_nome | Ranking (filtros) |
 | P3 Mais cresceram | indicadores_municipio | cresc_pop_aa_pct, faixa_populacional | Ranking / Município |
 | P4 Mais idosos | indicadores_municipio | pct_pop_60_mais | Ranking / Município |
@@ -563,11 +568,11 @@ where g.municipio_id = 3509502;   -- Campinas-SP (troque à vontade)
 
 | # | Checagem | Esperado |
 |---|---|---|
-| Q1 | Municípios em `dim_municipio` | = nº de municípios da API de localidades (hoje 5.571) |
+| Q1 | Municípios em `dim_municipio` | = nº de municípios da API de localidades (hoje 5.571), cada um com o código de região imediata da API |
 | Q2 | Linhas de `populacao_estimada` no ano mais recente | ≥ 5.570 |
 | Q3 | Linhas de `pib_mil_reais` no ano mais recente | ≥ 5.569 |
 | Q4 | Elegíveis com os 5 critérios preenchidos | ≥ 99%; nenhuma capital nem município da região do cliente entre elas |
-| Q5 | Soma dos pesos das linhas `criterio` em `metodologia_ranking`, **por perfil** | = 1,00 nos 3 perfis, com os **5 critérios** presentes; 1 linha `penalidade_diluicao` por perfil com `fator` entre 0 e 0,5; 1 linha `filtro_populacao` por perfil com mínimo < máximo; 1 linha `aviso_pib_atipico` com limite; região do `filtro_regiao_cliente` com ≥ 39 municípios na silver (a lista do IBGE veio inteira) |
+| Q5 | Soma dos pesos das linhas `criterio` em `metodologia_ranking`, **por perfil** | = 1,00 nos 3 perfis, com os **5 critérios** presentes; 1 linha `penalidade_diluicao` por perfil com `fator` entre 0 e 0,5; 1 linha `filtro_populacao` por perfil com mínimo < máximo; 1 linha `aviso_pib_atipico` com limite; os 2 itens `recomendacao_*` com valor ≥ 1; região do `filtro_regiao_cliente` com ≥ 39 municípios na silver (a lista do IBGE veio inteira) |
 | Q6 | `pct_pop_60_mais` | entre 0 e 100; sem nulos entre elegíveis; média do Brasil a até 1 p.p. de 15,8% (60+ no Censo 2022: 32,1 de 203,1 milhões). Renda média do Brasil, ponderada pela população, a até 1% de R$ 1.638: pega a troca pela mediana (R$ 1.046) ou por um só sexo |
 | Q7 | `nota_final` | entre 0 e 100; sem nulos entre elegíveis |
 | Q8 | Duplicados nas PKs da silver | 0 |
@@ -576,9 +581,10 @@ where g.municipio_id = 3509502;   -- Campinas-SP (troque à vontade)
 | Q11 | Reexecutar o pipeline | contagens idênticas (idempotência) |
 | Q12 | `area_km2` e `densidade_hab_km2` | > 0 para todos os municípios com Censo 2022, que são ≥ 5.570 |
 | Q13 | `ipca_acum_periodo_pct` | mesmo valor para todos os municípios (é nacional) e a até 0,1 p.p. do acumulado oficial: o `ipca_12m` de dezembro de cada ano do período, encadeado |
-| Q14 | Notas, alerta e penalidade | `nota_base` = soma de peso × nota; quem tem valor maior não tem nota menor; `alerta_diluicao` = população crescendo mais que o PIB real; `nota_final = round(nota_base * fator_penalidade, 1)` em 100% dos elegíveis; `fator_penalidade = 0,90` ⇔ `alerta_diluicao = true`; `pib_atipico` com a mediana do estado refeita; `versao_metodologia` igual à da metodologia em vigor. Refeito por outro caminho, não só relido |
+| Q14 | Notas, alerta e penalidade | `nota_base` = soma de peso × nota; quem tem valor maior não tem nota menor; `alerta_diluicao` = população crescendo mais que o PIB real; `nota_final = round(nota_base * fator_penalidade, 1)` em 100% dos elegíveis; `fator_penalidade = 0,90` ⇔ `alerta_diluicao = true`; `pib_atipico` com a mediana do estado refeita; `versao_metodologia` igual à da metodologia em vigor; `posicao_nacional` e `posicao_uf` refeitas a partir da `nota_final`. Refeito por outro caminho, não só relido |
 | Q15 | Alcance do alerta (informativo, não bloqueia) | imprimir % de elegíveis com alerta, quantos do Top 10 a penalidade troca. (O peso do agro no PIB não é medido: a bronze só tem o PIB total.) Se o alerta pegar menos de 5% ou mais de 60% dos elegíveis, ou trocar > 3 do Top 10, **revisar com o squad** (PRD §5.3) |
 | Q16 | Municípios por ano em `populacao_estimada` e `pib_mil_reais`, em **todos** os anos | ≥ 5.570 linhas e ≥ 5.550 com valor por ano, sem ano faltando no meio (fora 2007, 2010, 2022 e 2023 da população, que o IBGE não publicou). Pega ano perdido ou pela metade, que Q2 e Q3 só veem no mais recente. E os 4 indicadores do Censo (população, 60+, área e renda) com ≥ 5.570 valores: sem eles, um estado sumiria do ranking |
+| Q17 | Top 5 recomendado | tantas cidades quantas em `recomendacao_lojas`, todas elegíveis e na ordem do ranking; nenhuma região imediata acima do limite; toda cidade pulada tem, na lista, uma melhor da mesma região; região da gold igual à da silver |
 
 ---
 
@@ -611,9 +617,9 @@ where g.municipio_id = 3509502;   -- Campinas-SP (troque à vontade)
 
 | Página | Conteúdo | Pergunta |
 |---|---|---|
-| **Ranking** (início) | Cabeçalho com o semáforo do momento (leitura geral + 1 frase; em **Cautela**, dizer que a lista vale como prioridade para quando o momento virar); cartões: nº de elegíveis, #1 nacional, região com mais cidades no Top 50; filtros **Região**, **UF**, **faixa populacional**; tabela com posição, município, UF, nota final, as 5 notas (barras de progresso) e ⚠️ **−10%** quando houver **alerta de diluição**; gráfico de barras Top 10; frase "por quê" automática para o Top 5 (regra abaixo) | P1, P2, P3, P4, P6, P8 |
+| **Ranking** (início) | Cabeçalho com o semáforo do momento (leitura geral + 1 frase; em **Cautela**, dizer que a lista vale como prioridade para quando o momento virar); cartões: nº de elegíveis, #1 nacional, região com mais cidades no Top 50; filtros **Região**, **UF**, **faixa populacional**; tabela com posição, município, UF, nota final, as 5 notas (barras de progresso) e ⚠️ **−10%** quando houver **alerta de diluição**; gráfico de barras Top 10; **cartões do Top 5 recomendado** (`posicao_recomendada`) com a frase "por quê" automática (regra abaixo); cidade pulada leva *"mesma região de X, que já está na recomendação"* (cruzar por `regiao_imediata_id`, nunca pelo nome: Valença e Itabaiana são duas regiões cada) | P1, P2, P3, P4, P6, P8 |
 | **Município** | Seleção de município; cartões população, densidade, renda das famílias, PIB, PIB per capita (e comparação com a média da UF), crescimento da população × crescimento real do PIB, % 60+; notas por critério × peso; posição nacional e na UF; motivo se inelegível | P5, P7, P8 |
-| **Simulador de pesos** | Botões com os perfis Proximidade (oficial), Pesos iguais e Premium (lidos de `gold.metodologia_ranking`) + sliders livres + chave **"Aplicar penalidade de diluição"** (ligada por padrão, fator lido da metodologia); recalcula a nota **no app** a partir das 5 notas da gold (soma ponderada, pesos normalizados para 100%, × fator quando há alerta e a chave está ligada) e mostra quantas cidades entram/saem do Top 10 em relação ao oficial | P8, P9 |
+| **Simulador de pesos** | Botões com os perfis Proximidade (oficial), Pesos iguais e Premium (lidos de `gold.metodologia_ranking`) + sliders livres + chave **"Aplicar penalidade de diluição"** (ligada por padrão, fator lido da metodologia); recalcula a nota **no app** a partir das 5 notas da gold (soma ponderada, pesos normalizados para 100%, × fator quando há alerta e a chave está ligada) e mostra quantas cidades entram/saem do Top 10 em relação ao oficial. O Top 5 recomendado é refeito com a mesma regra do §6.2, item 9 (`regiao_imediata_id` está na gold) | P8, P9 |
 | **Cenário econômico** | Semáforo com os 4 sinais e o texto; linhas: Selic (fim do mês), dólar (média do mês), IPCA 12m geral × farma (com o spread) | P10–P13 |
 | **Como calculamos** | Fator onde × fator quando; critérios, pesos, penalidade de diluição e justificativas (de `gold.metodologia_ranking`), filtros, fontes com códigos, datas de referência (ano da população, do PIB e da renda, `ano_renda`), nome da região do cliente (`valor_texto` do `filtro_regiao_cliente`), última atualização (`bronze.log_execucao` → expor via view gold se necessário), limitações (renda é média e de 2022; PIB atípico; densidade municipal; janelas do alerta de diluição), teste de robustez com e sem penalidade. Citações do Datacast **só** de `docs/negocio/datacast_citacoes.md` | Transparência |
 
@@ -674,7 +680,7 @@ radar-expansao/
 │   ├── REFERENCIA_APIS.md        # códigos e pegadinhas das APIs, testados
 │   ├── AMBIENTES.md              # dev × oficial: variáveis, migrations, passo a passo da troca
 │   ├── COMO_TRABALHAMOS.md       # SDD leve + harness, VS Code, trabalho em dupla
-│   ├── TAREFAS.md                # backlog T01–T18 com spec, aceite e revisor
+│   ├── TAREFAS.md                # backlog T01–T20 com spec, aceite e revisor
 │   ├── DESIGN_APP.md             # direção de design do app
 │   ├── negocio/                  # princípios PN-01..14, citações e transcrição revisada do Datacast, contexto do varejo farma
 │   └── img/                      # prints do app, do n8n, diagrama
@@ -763,3 +769,4 @@ streamlit run src/app/app.py
 | D-17 | **Poder de compra = renda domiciliar mensal por pessoa, média (Censo 2022, IBGE 10295 var 13431)**, no lugar do PIB per capita | (a) PIB per capita limitado no percentil 90; (b) valor adicionado sem indústria (5938 var 498 − 517); (c) excluir PIB per capita > 3× a mediana da UF; (d) a mediana da renda (var 13534) | T08. O PIB de petróleo e mineração não chega ao morador: Maricá tinha a 2ª maior nota de renda, e a renda das famílias dela é a 204ª entre 634. (a) deixa Maricá em 2º e é o plano B; (b) não corrige e só existe até 2021; (c) corte arbitrário que tira 43 cidades. Custo: com pesos iguais ficam 6 das 10, abaixo dos 7 do PRD §5.5; o app explica, e os pesos não mudam |
 | D-18 | Aviso `pib_atipico` (PIB per capita > 3× a mediana da UF) na tela, **sem mudar a nota** | Desconto na nota; trocar o PIB do alerta por outro dado | O alerta de diluição depende do PIB e fica cego nessas cidades. Não há outro dado anual por município nas duas APIs |
 | D-19 | Municípios da região do cliente fora (`regiao_atual_do_cliente`), com a lista da API de localidades e o nome da região em `gold.metodologia_ranking.valor_texto` | Lista fixa de 39 códigos no SQL | Rastreável até a bronze; para outro cliente, troca-se só o nome. Região inexistente para a carga, em vez de não excluir ninguém |
+| D-20 | **Top 5 recomendado = no máximo 1 cidade por região imediata do IBGE**, em `posicao_recomendada`; nota e posição não mudam | Desconto na nota da vizinha; limite por estado; distância em km; tabela separada | Decisão do squad (13/12). Evita duas lojas disputando o mesmo cliente: Balneário Camboriú, Itajaí e Itapema são da mesma região. A nota mede a cidade, e vizinha melhor não a piora. Distância exigiria coordenadas, fora das duas APIs. Coluna no ranking em vez de tabela: uma fonte só |
