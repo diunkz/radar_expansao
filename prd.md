@@ -1,6 +1,6 @@
 # PRD — Radar de Expansão | Rede de Farmácias
 
-**Versão:** 1.1 (planejamento)  
+**Versão:** 1.2 (planejamento)  
 **Data:** 14/12/2026  
 **Cliente:** rede fictícia de farmácias em expansão  
 **Recorte do MVP:** municípios do estado de São Paulo (UF 35)  
@@ -50,7 +50,7 @@ São elegíveis municípios que satisfaçam simultaneamente:
 
 **Crescimento populacional anualizado:** `crescimento_pop_anual_pct = 100 × ((P_recente / P_censo2022)^(1 / (ano_recente − 2022)) − 1)`, em que `P_censo2022` é a população do Censo Demográfico 2022 e `P_recente` é a estimativa municipal válida mais recente. **Nunca** calcular crescimento entre uma estimativa pré-Censo 2022 e outra posterior: a revisão da base metodológica poderia ser confundida com crescimento demográfico. A data de referência do Censo (1º de agosto de 2022) difere da das estimativas (1º de julho); para este MVP, a equipe considera a diferença desprezível. A estimativa é uma projeção, não uma nova contagem censitária.
 
-**PIB calculado por habitante:** `pib_habitante_aprox_brl = pib_total_brl / populacao_denominador`. Usar a população do **mesmo ano do PIB** quando existir na Silver (Censo 2022 ou estimativa desse ano). Na ausência, usar a estimativa mais recente e gravar `pib_hab_aproximado = true`; quando os anos coincidirem, `pib_hab_aproximado = false`. Exibir sempre `ano_pib` e `ano_pop_denominador`. O cálculo continua sendo uma **proxy construída pelo projeto**, não o PIB per capita oficial do IBGE.
+**PIB calculado por habitante:** `pib_habitante_aprox_brl = pib_total_brl / populacao_denominador`. Usar a população do **mesmo ano do PIB** quando existir na Silver (Censo 2022 ou estimativa desse ano). Quando Censo e estimativa estiverem disponíveis para o mesmo ano-base do PIB, usar a **população do Censo (contagem, não projeção)** como denominador e gravar `pib_hab_aproximado = false`. Na ausência de população do mesmo ano, usar a estimativa mais recente e gravar `pib_hab_aproximado = true`; quando os anos coincidirem, `pib_hab_aproximado = false`. Exibir sempre `ano_pib` e `ano_pop_denominador`. O cálculo continua sendo uma **proxy construída pelo projeto**, não o PIB per capita oficial do IBGE.
 
 **Alerta de composição econômica:** calcular `participacao_industria_va = va_industria_brl / va_total_brl` quando o denominador for positivo. Definir `alerta_pib_industrial = participacao_industria_va > LIMIAR_VA_INDUSTRIA`, com o parâmetro calibrado na Etapa 5 pela distribuição dos municípios elegíveis (referência inicial: percentil 90). A marcação **não exclui municípios e não altera `nota_final` no cenário base**. Ela aparece na Gold e no painel, com aviso de que PIB/habitante elevado pode refletir concentração industrial e não consumo local. Se o valor adicionado estiver ausente, o alerta fica indeterminado e não deve ser tratado silenciosamente como falso.
 
@@ -77,7 +77,7 @@ São elegíveis municípios que satisfaçam simultaneamente:
 
 A Gold deve guardar, por município, os valores brutos `valor_populacao`, `valor_crescimento`, `valor_pib_habitante`, as notas `nota_populacao`, `nota_crescimento`, `nota_pib_habitante` e as parcelas `contrib_populacao`, `contrib_crescimento`, `contrib_pib_habitante`. A soma das contribuições deve ser igual a `nota_final`, com tolerância numérica documentada. Critério de desempate do ranking: `cod_municipio` crescente. O PIB total é exibido, mas não ganha peso adicional.
 
-**Análise de sensibilidade:** publicar `gold.ranking_sensibilidade` com os cenários `base`, `pesos_iguais`, um cenário com **+10 pontos percentuais para cada critério** (redistribuindo **−5 p.p.** para cada um dos outros dois) e `sem_alerta_pib_industrial`. Por município, apresentar `posicao_cenario`, `vezes_top10` e `classificacao_robustez`; por exemplo, classificar como **robusto** quando permanecer no top 10 de todos os cenários aplicáveis. A interface poderá ajustar pesos recalculando apenas a soma ponderada das notas já presentes na Gold, sem consultar Bronze ou Silver. O tratamento dos municípios excluídos e dos alertas indeterminados no cenário filtrado precisa ser fixado antes da implementação (ver §10).
+**Análise de sensibilidade:** publicar `gold.ranking_sensibilidade` com os cenários `base`, `pesos_iguais`, um cenário com **+10 pontos percentuais para cada critério** (redistribuindo **−5 p.p.** para cada um dos outros dois) e `sem_alerta_pib_industrial`. Por município, apresentar `posicao_cenario`, `vezes_top10` e `classificacao_robustez`. No cenário `sem_alerta_pib_industrial`, excluir da classificação apenas municípios com `alerta_pib_industrial = true`; valores `NULL` não excluem. Recalcular as notas com `PERCENT_RANK()` entre os municípios remanescentes, mantendo os pesos-base. Os municípios excluídos permanecem na tabela com `posicao_cenario = NULL` e `nota_final_cenario = NULL`. A robustez considera **os 6 cenários como denominador**, inclusive o de exclusão: município excluído conta como fora do top 10 nesse cenário, e **robusto** significa figurar no top 10 em todos os seis. A interface poderá ajustar pesos recalculando apenas a soma ponderada das notas já presentes na Gold, sem consultar Bronze ou Silver.
 
 Na Etapa 5, calcular e documentar a **correlação de Spearman** entre as três notas nos municípios elegíveis. Se `|rho| > 0,7` para qualquer par, registrar o risco de sobreposição de informação/"peso em dobro". A correlação **não altera automaticamente** a fórmula aprovada.
 
@@ -107,7 +107,7 @@ Na Etapa 5, calcular e documentar a **correlação de Spearman** entre as três 
 7. O Streamlit exibe top 10, filtros geográficos úteis, notas e contribuições, alertas `alerta_pib_industrial`, robustez por cenários, PIB/ano do denominador, séries macro **até o último mês fechado** e sinalização de aproximações.
 8. A Etapa 5 registra correlações de Spearman e a calibragem de `LIMIAR_VA_INDUSTRIA`; qualquer `|rho| > 0,7` é relatado sem reponderação automática.
 9. O n8n aciona a rotina automaticamente por GitHub Actions; execuções sem novidades encerram com status válido e contadores em `bronze.controle_execucao`, além de workflow JSON exportado e evidência de execução.
-10. Duas execuções consecutivas, sem dados novos, geram o **mesmo top 10**; dashboard público, README e apresentação de até seis slides entregues.
+10. Duas execuções consecutivas com `FORCAR_RECALCULO` ativo e sem dados novos geram o **mesmo top 10, as mesmas notas e as mesmas posições**; dashboard público, README e apresentação de até seis slides entregues.
 
 ## 8. Restrições, riscos e mitigação
 
@@ -135,9 +135,8 @@ Repositório `diunkz/radar_expansao`, banco Supabase com schemas Bronze/Silver/G
 - Validar capacidade dos lotes IBGE, limites reais de requisição e forma de consulta das séries **[A CONFIRMAR — Etapa 2]**; o tamanho do lote é parâmetro técnico, não limite da API presumido.
 - Conferir quantidade de municípios elegíveis e cobertura de VA após normalização **[A CONFIRMAR — Etapa 2]** (contagens reais apenas após a ingestão).
 - Confirmar como a série Selic será utilizada em meses sem observação publicada, para média e último valor de mês **[A CONFIRMAR — Etapa 2]**.
-- **Decisão pendente de regra de negócio:** no cenário `sem_alerta_pib_industrial`, definir se as notas percentílicas são recalculadas entre os municípios remanescentes ou mantidas como no cenário base; decidir como tratar `alerta_pib_industrial` indeterminado e `posicao_cenario` de excluídos. Não assumir resposta até revisão explícita do time.
-- **Decisão pendente de regra de negócio:** quando houver mais de uma população referente ao mesmo ano-base do PIB na Silver, estabelecer a precedência (Censo ou estimativa), sem inventar um critério.
 
 ## Histórico de alterações
 
 - **v1.1 — 14/12/2026:** atualiza crescimento Censo 2022 → estimativa, alerta de composição industrial do PIB, denominador do PIB/habitante, sensibilidade de pesos, notas/contribuições, filtros geográficos, contexto macro, critérios de aceite, riscos e pendências da Etapa 2. (D1–D9; Incoerências 1–4)
+- **v1.2 — 14/12/2026:** define exclusão e recálculo percentílico no cenário industrial, precedência do Censo no PIB/habitante e teste de reprodutibilidade com recálculo forçado. (A4; B1–B2)

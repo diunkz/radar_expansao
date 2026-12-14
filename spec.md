@@ -1,6 +1,6 @@
 # SPEC — Arquitetura técnica | Radar de Expansão
 
-**Versão:** 1.1 (proposta para implementação)  
+**Versão:** 1.2 (proposta para implementação)  
 **Data:** 14/12/2026  
 **Referência:** [`prd.md`](prd.md)  
 **Recorte:** São Paulo (IBGE UF 35), rede de farmácias
@@ -19,7 +19,7 @@ flowchart LR
   A --> P
 ```
 
-A arquitetura usa **camadas lógicas de Lakehouse dentro de um PostgreSQL**; não pressupõe storage de objetos nem infraestrutura paga. Bronze é persistente e auditável; não aplicar a exclusão da Bronze usada no projeto anterior. `bronze.controle_execucao` registra cada disparo e se liga a `bronze.api_respostas` por `run_id`. A Gold é recalculada após a Silver em uma única transação, para evitar publicação parcial do ranking.
+A arquitetura usa **camadas lógicas de Lakehouse dentro de um PostgreSQL**; não pressupõe storage de objetos nem infraestrutura paga. Bronze é persistente e auditável; não aplicar a exclusão da Bronze usada no projeto anterior. `bronze.controle_execucao` registra cada disparo e se liga a `bronze.api_respostas` por `run_id`. A Gold é recalculada após a Silver, quando acionada a condição objetiva do §5, em uma única transação, para evitar publicação parcial do ranking.
 
 ## 2. Stack
 
@@ -28,7 +28,7 @@ A arquitetura usa **camadas lógicas de Lakehouse dentro de um PostgreSQL**; nã
 - SQL para modelagem e agregações; Streamlit + Plotly para visualização;
 - n8n para agendamento, GitHub Actions para executar scripts Python em ambiente acessível à nuvem;
 - Git/GitHub para colaboração; `.env` local, GitHub Secrets e credenciais n8n para segredos.
-- **Fonte única de parâmetros:** `config/parametros.py` para pesos, faixa de população, `LIMIAR_VA_INDUSTRIA`, janela macro e tamanho de lote; pesos base definidos apenas no PRD, e na Gold registrados como metadados da execução.
+- **Fonte única de parâmetros:** `config/parametros.py` para pesos, faixa de população, `LIMIAR_VA_INDUSTRIA`, janela macro, `TAMANHO_LOTE_IBGE`, `TIMEOUT_REQUISICAO_S`, `MAX_TENTATIVAS`, `JANELA_RECAPTURA` e `FORCAR_RECALCULO`; pesos base definidos apenas no PRD, e na Gold registrados como metadados da execução.
 
 ## 3. APIs, endpoints e parâmetros
 
@@ -51,7 +51,7 @@ A arquitetura usa **camadas lógicas de Lakehouse dentro de um PostgreSQL**; nã
 | Selic meta | `GET https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados` | `formato=json`, `dataInicial=DD/MM/AAAA`, `dataFinal=DD/MM/AAAA` |
 | Câmbio dólar | `GET https://api.bcb.gov.br/dados/serie/bcdata.sgs.10813/dados` | Mesmos parâmetros SGS; compra ou venda **[A CONFIRMAR — Etapa 2]** |
 
-**Estratégia de lotes:** descobrir municípios via Localidades, fracionar consultas municipais por indicador, período e grupos configuráveis de códigos; em caso de timeout/erro de volume, reduzir o tamanho. `TAMANHO_LOTE_IBGE` é escolha de engenharia na fonte única de parâmetros, **não** limite conhecido da API. Fixar timeout e número de tentativas como parâmetros de rede, com retry progressivo para falhas transitórias e log de falhas definitivas; todos os valores operacionais dependem de teste. Para BCB, usar datas obrigatórias, intervalos dentro do limite indicado no briefing, sem solicitar período maior do que o suportado.
+**Estratégia de lotes:** descobrir municípios via Localidades, fracionar consultas municipais por indicador, período e grupos configuráveis de códigos; em caso de timeout/erro de volume, reduzir o tamanho. Valores operacionais iniciais em `config/parametros.py`: `TIMEOUT_REQUISICAO_S = 30`, `MAX_TENTATIVAS = 3` (espera progressiva para HTTP 429, 5xx e timeout) e `TAMANHO_LOTE_IBGE = 50` códigos de município por requisição e período. São **valores de partida, a ajustar com base nos testes da Etapa 2**, não limites conhecidos das APIs. Registrar falhas definitivas. Para BCB, usar datas obrigatórias, intervalos dentro do limite indicado no briefing, sem solicitar período maior do que o suportado.
 
 **Periodicidade esperada:** câmbio possui observações diárias; mudanças da Selic seguem reuniões do Copom; IPCA é mensal; população e PIB são anuais. Reexecuções semanais sem resposta nova são normais e devem ser registradas, não tratadas como erro.
 
@@ -131,7 +131,7 @@ Tipos e nomes são o contrato inicial da implementação; alterações devem atu
 | Composição VA | `va_total_brl NUMERIC`, `va_industria_brl NUMERIC`, `va_servicos_brl NUMERIC NULL`, `participacao_industria_va NUMERIC`, `alerta_pib_industrial BOOLEAN NULL` |
 | Regras | `elegivel BOOLEAN`, `motivo_inelegibilidade TEXT`, `atualizado_em TIMESTAMPTZ` |
 
-**PIB/habitante:** selecionar a população de mesmo ano-base do PIB quando ela existir na Silver, oriunda do Censo 2022 ou da estimativa daquele ano. Em sua ausência, usar a estimativa mais recente e definir `pib_hab_aproximado = true`; caso os anos coincidam, `false`. Sempre exibir `ano_pib` e `ano_pop_denominador`, e nunca chamar a proxy de PIB per capita oficial. Quando houver duas fontes de população para um mesmo ano, a precedência é decisão pendente (§9).
+**PIB/habitante:** selecionar a população de mesmo ano-base do PIB quando ela existir na Silver, oriunda do Censo 2022 ou da estimativa daquele ano. Quando houver Censo e estimativa para o mesmo ano-base do PIB, priorizar a **população do Censo (contagem, não projeção)** e definir `pib_hab_aproximado = false`. Em ausência de população do mesmo ano, usar a estimativa mais recente e definir `pib_hab_aproximado = true`; caso os anos coincidam, `false`. Sempre exibir `ano_pib` e `ano_pop_denominador`, e nunca chamar a proxy de PIB per capita oficial.
 
 **Alerta industrial:** `participacao_industria_va = va_industria_brl / va_total_brl` se `va_total_brl > 0`; `alerta_pib_industrial = participacao_industria_va > LIMIAR_VA_INDUSTRIA`. O limiar vem de `config/parametros.py` e será calibrado na Etapa 5 pela distribuição dos municípios elegíveis (candidato: percentil 90); registrar na documentação o valor efetivamente selecionado. Se o VA não estiver disponível, manter `alerta_pib_industrial = NULL` e evidenciar dados insuficientes. A flag não interfere no cenário base.
 
@@ -149,7 +149,7 @@ Tipos e nomes são o contrato inicial da implementação; alterações devem atu
 
 Notas: `PERCENT_RANK() OVER (ORDER BY valor) * 100`, entre municípios elegíveis e por critério. Em caso de valores constantes no critério, atribuir 50 (inclusive universo com um único município). `contrib_* = peso_* × nota_*`; `nota_final` é a soma das três contribuições. Empates em `nota_final`: `cod_municipio` crescente. **Não arredondar antes da ordenação**. Pesos e faixa vêm apenas da configuração vinculada ao PRD.
 
-**`gold.ranking_sensibilidade`** — uma linha por `cod_municipio + cenario` (PK composta), com `cod_municipio CHAR(7)`, `cenario TEXT`, `nota_final_cenario NUMERIC`, `posicao_cenario INTEGER NULL`, `vezes_top10 SMALLINT`, `classificacao_robustez TEXT`, `calculado_em TIMESTAMPTZ`. Cenários: `base`, `pesos_iguais`, `populacao_mais_10pp`, `crescimento_mais_10pp`, `pib_habitante_mais_10pp`, `sem_alerta_pib_industrial`. Nos cenários de peso alterado, um critério recebe +10 p.p. e cada outro perde 5 p.p.; pesos somam 1. Definir, com o time antes do desenvolvimento, a regra para notas no cenário de exclusão, municípios excluídos e alertas sem VA (§9). `vezes_top10` mede quantos cenários incluem o município nas 10 primeiras posições. `classificacao_robustez` poderá identificar como `robusto` quem aparece no top 10 em todos os cenários aplicáveis.
+**`gold.ranking_sensibilidade`** — uma linha por `cod_municipio + cenario` (PK composta), com `cod_municipio CHAR(7)`, `cenario TEXT`, `nota_final_cenario NUMERIC`, `posicao_cenario INTEGER NULL`, `vezes_top10 SMALLINT`, `classificacao_robustez TEXT`, `calculado_em TIMESTAMPTZ`. Cenários: `base`, `pesos_iguais`, `populacao_mais_10pp`, `crescimento_mais_10pp`, `pib_habitante_mais_10pp`, `sem_alerta_pib_industrial`. Nos cenários de peso alterado, um critério recebe +10 p.p. e cada outro perde 5 p.p.; pesos somam 1. No cenário `sem_alerta_pib_industrial`, remover da classificação apenas municípios com `alerta_pib_industrial = true`; `NULL` (sem VA) não exclui. Recalcular as notas com `PERCENT_RANK()` entre os municípios remanescentes, mantendo os pesos-base. Os municípios excluídos permanecem na tabela com `posicao_cenario = NULL` e `nota_final_cenario = NULL`. `vezes_top10` mede quantos dos **6 cenários** incluem o município nas 10 primeiras posições; exclusão conta como fora do top 10, e `classificacao_robustez = robusto` exige presença no top 10 dos seis cenários. `vezes_top10` e `classificacao_robustez` são atributos do município, repetidos em todas as linhas de cenário para facilitar a leitura no Streamlit; devem ser idênticos entre as linhas do mesmo município.
 
 **`gold.contexto_macro`** — uma linha por mês com `mes_referencia DATE PRIMARY KEY`, `mes_completo BOOLEAN NOT NULL`, `selic_media_mes_pct_aa NUMERIC`, `selic_fim_mes_pct_aa NUMERIC`, `cambio_medio_mes NUMERIC`, `ipca_mes_pct NUMERIC`, `ipca_12m_pct NUMERIC`, `juro_real_aprox_pct_aa NUMERIC`, `atualizado_em TIMESTAMPTZ`.
 
@@ -159,7 +159,7 @@ Notas: `PERCENT_RANK() OVER (ORDER BY valor) * 100`, entre municípios elegívei
 - **Inflação/juro:** IPCA mensal e IPCA acumulado 12 meses (variável **[A CONFIRMAR — Etapa 2]**). `juro_real_aprox_pct_aa = selic_fim_mes_pct_aa − ipca_12m_pct`, como **aproximação por diferença de taxas**, não juro real exato.
 - **Interpretação:** cenário macro é **nacional, informativo**, e não alimenta `nota_final`.
 
-**Regras Silver → Gold:** selecionar ano-base apropriado e populações válidas; calcular crescimento Censo → estimativa, PIB calculado por habitante e alertas; atribuir elegibilidade; produzir notas, contribuições e cenários; agregar macro mensal; preservar `atualizado_em` e auditabilidade. Reprocessar Gold inteira após mudanças relevantes, de modo transacional (ver §5).
+**Regras Silver → Gold:** selecionar ano-base apropriado e populações válidas; calcular crescimento Censo → estimativa, PIB calculado por habitante e alertas; atribuir elegibilidade; produzir notas, contribuições e cenários; agregar macro mensal; preservar `atualizado_em` e auditabilidade. Reprocessar Gold inteira somente na condição objetiva descrita no §5, de modo transacional.
 
 ## 5. Estratégia de cargas e automação
 
@@ -167,11 +167,13 @@ Notas: `PERCENT_RANK() OVER (ORDER BY valor) * 100`, entre municípios elegívei
 
 **Carga inicial:** descobrir, na Etapa 2, períodos válidos; coletar Censo 2022, estimativa mais recente, PIB e VA do último ano, e período macro de meses fechados. O pipeline deve **persistir cada resposta na Bronze imediatamente após recebê-la**, lote a lote, sem acumular a extração inteira em memória. Usar operações em lote (ex.: `psycopg2.extras.execute_values`), não inserções linha a linha.
 
+**Gatilho de atualização:** a Silver e a Gold são atualizadas quando `bronze.controle_execucao.respostas_novas > 0` ou quando a execução for manual com recálculo forçado (parâmetro `FORCAR_RECALCULO` em `config/parametros.py`).
+
 **Silver incremental:** `UPSERT / INSERT ... ON CONFLICT` em cada dimensão/fato, usando as chaves definidas em `CHAVES_POR_TABELA` como fonte única. Reprocessar registros corrigidos com rastreabilidade por `bronze_id`, mantendo respostas históricas na Bronze.
 
-**Gold transacional:** rankings são relativos a todo o conjunto elegível; em uma única transação, recalcular `gold.indicadores_municipio`, `gold.ranking_expansao`, `gold.ranking_sensibilidade` e `gold.contexto_macro` conforme necessidade e publicar sem estado intermediário. Para substituições completas, usar `DELETE + INSERT` **na mesma transação**, sem `DROP TABLE`; manter índices, permissões, views e disponibilidade para o Streamlit. Diferentemente da Fase 1, não usar `DROP + CREATE + INSERT`, que pode remover grants/views e causar indisponibilidade. Caso ocorra erro, aplicar `ROLLBACK` preservando a versão anterior.
+**Gold transacional:** rankings são relativos a todo o conjunto elegível; em uma única transação, recalcular `gold.indicadores_municipio`, `gold.ranking_expansao`, `gold.ranking_sensibilidade` e `gold.contexto_macro` quando o gatilho de atualização acima for atendido e publicar sem estado intermediário. Para substituições completas, usar `DELETE + INSERT` **na mesma transação**, sem `DROP TABLE`; manter índices, permissões, views e disponibilidade para o Streamlit. Diferentemente da Fase 1, não usar `DROP + CREATE + INSERT`, que pode remover grants/views e causar indisponibilidade. Caso ocorra erro, aplicar `ROLLBACK` preservando a versão anterior.
 
-**Incremental e controle:** consultar catálogo de períodos, consultar janela de recaptura configurável para revisões, comparar escopo da requisição + `hash_payload` canônico e armazenar versões alteradas. Atualizar `bronze.controle_execucao` com `run_id`, início/fim, `status`, `origem_gatilho`, `chamadas_realizadas`, `respostas_novas`, `respostas_inalteradas`, `erros` e `mensagem_erro`. **Zero respostas novas** não é falha: deve produzir execução de sucesso sem atualização da Silver/Gold, quando adequado.
+**Incremental e controle:** consultar catálogo de períodos, consultar a janela de recaptura `JANELA_RECAPTURA` configurável em `config/parametros.py` para revisões, comparar escopo da requisição + `hash_payload` canônico e armazenar versões alteradas. Atualizar `bronze.controle_execucao` com `run_id`, início/fim, `status`, `origem_gatilho`, `chamadas_realizadas`, `respostas_novas`, `respostas_inalteradas`, `erros` e `mensagem_erro`. **Zero respostas novas** não é falha: deve produzir execução de sucesso sem atualização da Silver/Gold, exceto em execução manual com `FORCAR_RECALCULO` ativo.
 
 **n8n (proposta técnica):** `Schedule Trigger` semanal → `HTTP Request` com credencial segura para disparar `workflow_dispatch` no GitHub Actions → consultar estado da Action até conclusão → registrar sucesso/erro. O pipeline Python grava métricas em `bronze.controle_execucao`. O n8n deve exportar workflow sem credenciais; validar a viabilidade do gatilho e do retorno de estado na Etapa 6.
 
@@ -187,7 +189,8 @@ radar_expansao/
 │   └── parametros.py         # Fonte única de parâmetros; implementar nas próximas etapas
 ├── prompts/
 │   ├── etapa_01_planejamento.md
-│   └── etapa_01_revisao_documentacao.md
+│   ├── etapa_01_revisao_documentacao.md
+│   └── etapa_01_ajustes_validacao.md
 ├── src/
 │   ├── ingestao/             # Clientes de API, Bronze, controle de execução
 │   ├── transformacao/        # Silver, Gold e validações
@@ -216,11 +219,11 @@ O arquivo `config/parametros.py` está **previsto**, não foi implementado na Et
 - **Bronze:** JSON íntegro, hash estável quando apenas a ordem das chaves muda, metadados e `run_id` válidos; histórico imutável e métricas em `bronze.controle_execucao`.
 - **Silver:** FKs válidas, `frequencia` em `('D', 'M', 'A')`, `dim_calendario` cobrindo dias de séries, chaves de `CHAVES_POR_TABELA` únicas, ausências tratadas, identificadores como texto, conversão monetária única e rastreabilidade `bronze_id`.
 - **Crescimento:** Censo 2022 e estimativa posterior positivos e válidos; nenhum crescimento atravessando mudança de base de estimativas; município sem Censo não elegível.
-- **Gold:** pesos somam 1; `nota_populacao`, `nota_crescimento`, `nota_pib_habitante`, `nota_final` entre 0–100; contribuições somam `nota_final` em tolerância definida; desempate determinístico; indicador `pib_hab_aproximado` condiz com os anos.
+- **Gold:** pesos somam 1; `nota_populacao`, `nota_crescimento`, `nota_pib_habitante`, `nota_final` entre 0–100; contribuições somam `nota_final` em tolerância definida; desempate determinístico; indicador `pib_hab_aproximado` condiz com os anos; `vezes_top10` e `classificacao_robustez` idênticos entre as linhas de cenário do mesmo município.
 - **Elegibilidade:** municípios acima do limite do PRD (incluindo a capital, se atender a condição) não podem compor os elegíveis; filtro referenciado à **última estimativa**.
-- **Robustez:** cenários de `gold.ranking_sensibilidade` coerentes; `vezes_top10` e `classificacao_robustez` verificáveis; no cenário de exclusão, seguir a regra que o time aprovar.
+- **Robustez:** cenários de `gold.ranking_sensibilidade` coerentes; `vezes_top10` e `classificacao_robustez` verificáveis em todos os seis cenários; exclusão somente com alerta verdadeiro, alerta nulo mantido, notas recalculadas entre remanescentes, `posicao_cenario` e `nota_final_cenario` nulas nos excluídos; excluídos contam como fora do top 10.
 - **Spearman (Etapa 5):** calcular correlações pareadas das notas nos elegíveis, documentando sinal e magnitude; se `|rho| > 0,7`, registrar risco de contagem dupla, sem ajuste automático de peso.
-- **Reprodutibilidade:** duas execuções consecutivas sem dados novos mantêm o mesmo top 10; carga Silver idempotente; substituição Gold é atômica e não derruba objetos persistentes.
+- **Reprodutibilidade:** duas execuções seguidas com `FORCAR_RECALCULO` ativo e sem dado novo produzem o mesmo top 10, as mesmas notas e as mesmas posições; carga Silver idempotente; substituição Gold é atômica e não derruba objetos persistentes.
 - **Macro:** 36 meses fechados, `mes_completo` consistente, Selic média/fim de mês, câmbio médio, IPCA mensal/12m e juro real aproximado rotulado; valores ausentes tratados como ausentes.
 - **Segurança:** `.env` ignorado, segredos ausentes de repositório, exports e logs; n8n registra execução com sucesso e eventual ausência de novidades.
 
@@ -237,13 +240,9 @@ O arquivo `config/parametros.py` está **previsto**, não foi implementado na Et
 7. Método para meses sem publicação da série Selic, ao derivar média e fim de mês **[A CONFIRMAR — Etapa 2]**.
 8. Cobertura de municípios, dados de VA e universo de elegíveis, apenas após coleta real **[A CONFIRMAR — Etapa 2]** (quantitativos finais dependem também da transformação posterior).
 
-**Regras de negócio que exigem aprovação do time (não presumidas):**
-
-- No cenário `sem_alerta_pib_industrial`, decidir se percentis são recalculados após a exclusão e como gravar municípios excluídos (`posicao_cenario` nula ou sem linha), e municípios com `alerta_pib_industrial` indeterminado.
-- Para PIB cujo ano tenha população de Censo e estimativa, decidir a prioridade entre as duas origens do mesmo ano.
-
 **Dependências posteriores:** validar host/porta e conectividade Supabase na Etapa 3; calibrar e documentar `LIMIAR_VA_INDUSTRIA`, análise Spearman e tolerâncias de cálculo na Etapa 5; testar n8n e GitHub Actions na Etapa 6. Atualizar SPEC no mesmo commit de qualquer alteração de modelo, endpoint, regra ou arquitetura.
 
 ## Histórico de alterações
 
 - **v1.1 — 14/12/2026:** especifica fontes adicionais do Censo, VA e IPCA 12m; dimensões geográficas, auditoria de execução, hash canônico, Gold explicável e sensibilidade, contexto macro mensal fechado, mudanças de carga da Fase 1 e testes/pendências. (D1–D11; Incoerências 1–4)
+- **v1.2 — 14/12/2026:** padroniza registros de prompts, define parâmetros operacionais iniciais e gatilho de recálculo, consolida persistência dos atributos de robustez e aprova as regras de exclusão industrial e precedência censitária. (A1–A5; B1–B2)

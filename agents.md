@@ -1,7 +1,7 @@
 # AGENTS — Regras de desenvolvimento com IA
 
 **Projeto:** Radar de Expansão — rede de farmácias | São Paulo  
-**Versão:** 1.1 | **Data:** 14/12/2026
+**Versão:** 1.2 | **Data:** 14/12/2026
 
 ## 1. Contexto obrigatório
 
@@ -12,9 +12,9 @@ Antes de propor código, ler integralmente `prd.md` e `spec.md`, verificar o est
 - `src/ingestao/`: clientes IBGE/BCB, processamento por lotes, persistência de `bronze.api_respostas` e `bronze.controle_execucao`.
 - `src/transformacao/`: transformação Silver/Gold, modelos, chaves de deduplicação e validações.
 - `src/app/`: interface Streamlit, somente leitura da Gold; cálculo interativo de pesos apenas com notas já presentes na Gold.
-- `config/parametros.py`: **fonte única** dos pesos, faixa populacional, `LIMIAR_VA_INDUSTRIA`, janela macro e tamanho de lotes; arquivo previsto, não implementado na Etapa 1.
+- `config/parametros.py`: **fonte única** dos pesos, faixa populacional, `LIMIAR_VA_INDUSTRIA`, janela macro, `TAMANHO_LOTE_IBGE`, `TIMEOUT_REQUISICAO_S`, `MAX_TENTATIVAS`, `JANELA_RECAPTURA` e `FORCAR_RECALCULO`; arquivo previsto, não implementado na Etapa 1.
 - `n8n/`: workflow JSON exportado, instruções e evidência de execução.
-- `prompts/`: prompts, entregas da IA, revisão humana e correções, inclusive desta v1.1.
+- `prompts/`: prompts, entregas da IA, revisão humana e correções, inclusive desta v1.2.
 - raiz: documentação, `requirements.txt`, `.gitignore`, `.env.example`.
 
 O arquivo `drop_bronze.py` é **expressamente proibido** neste repositório.
@@ -27,7 +27,7 @@ O arquivo `drop_bronze.py` é **expressamente proibido** neste repositório.
 - Identificadores IBGE: **texto desde a leitura** (`dtype=str` quando aplicável), nunca `float`; valores monetários `NUMERIC`.
 - Notas: **somente** `nota_populacao`, `nota_crescimento`, `nota_pib_habitante`, `nota_final`; parcelas `contrib_populacao`, `contrib_crescimento`, `contrib_pib_habitante`; nomes `score_*` proibidos.
 - Rastreabilidade: fatos Silver com `bronze_id`, respostas com `run_id` ligado a `bronze.controle_execucao`, `hash_payload` calculado de JSON canônico (chaves ordenadas, sem espaços supérfluos).
-- Parâmetros: não duplicar pesos, faixa populacional, janela macro ou limiar industrial fora de `config/parametros.py`; Gold registra valores aplicados para auditoria. Os pesos base são declarados no `prd.md`.
+- Parâmetros: não duplicar pesos, faixa populacional, janela macro, `LIMIAR_VA_INDUSTRIA`, `TAMANHO_LOTE_IBGE`, `TIMEOUT_REQUISICAO_S`, `MAX_TENTATIVAS`, `JANELA_RECAPTURA` ou `FORCAR_RECALCULO` fora de `config/parametros.py`; Gold registra valores aplicados para auditoria. Os pesos base são declarados no `prd.md`.
 - SQL com parâmetros vinculados; nunca interpolar entradas de usuário em comandos.
 
 ## 4. O que a IA deve fazer sempre
@@ -39,7 +39,7 @@ O arquivo `drop_bronze.py` é **expressamente proibido** neste repositório.
 5. Reaproveitar da Fase 1 a organização de `main.py`, `carga_bronze.py`, `carga_silver.py`, `carga_gold.py`, `correcao_texto.py`, `test_silver.py`, `test_gold.py`, `CHAVES_POR_TABELA` e `CONVERSAO_TIPOS`, aplicando as mudanças documentadas na SPEC.
 6. Persistir cada resposta da API na Bronze assim que recebida, por lotes; preferir inserção em lote a operação linha a linha e nunca juntar todas as respostas em memória.
 7. Silver: usar `UPSERT (INSERT ... ON CONFLICT)` com chaves de `CHAVES_POR_TABELA`, sem recriar as tabelas a cada execução.
-8. Gold: recomputar o conjunto de rankings em **uma transação** por `DELETE + INSERT`, com `ROLLBACK` em caso de erro; preservar permissões, views e leitura do Streamlit.
+8. Atualizar Silver e Gold somente quando `bronze.controle_execucao.respostas_novas > 0` ou em execução manual com `FORCAR_RECALCULO` ativo; na Gold, recomputar o conjunto de rankings em **uma transação** por `DELETE + INSERT`, com `ROLLBACK` em caso de erro; preservar permissões, views e leitura do Streamlit.
 9. Manter `nome_municipio` com acentos e `nome_normalizado` (maiúsculas, sem acentos) para busca/junção; preservar população Censo 2022 separada de estimativas, sem comparar estimativas que atravessem a mudança de base.
 10. Testar pesos, notas, contribuições, elegibilidade, top 10 reprodutível, correlação Spearman, controle de execução, contexto macro fechado e indicadores ausentes conforme SPEC.
 11. Documentar toda mudança de API, esquema, cálculo ou infraestrutura no PRD/SPEC **no mesmo commit**, com log de validações executadas e limitações reais.
@@ -82,8 +82,9 @@ Commits devem refletir **arquivos efetivamente modificados** e conter testes/val
 
 ## 8. Definição de pronto por tarefa
 
-Objetivo implementado, requisitos e pendências revisados, evidência real de validação, documentação sincronizada, prompt registrado (quando IA participou) e mensagem de commit descritiva. A Etapa 1 termina com `prd.md`, `spec.md`, `agents.md`, histórico em `prompts/` e versionamento no repositório — **não exige** banco populado, APIs testadas nem dashboard em produção. Na Etapa 5, os testes devem incluir soma dos pesos = 1, notas em [0,100], contribuições somando `nota_final`, top 10 invariável sem novos dados, exclusão de municípios fora da faixa, crescimento exclusivamente Censo 2022 → estimativa e correlações de Spearman documentadas.
+Objetivo implementado, requisitos e pendências revisados, evidência real de validação, documentação sincronizada, prompt registrado (quando IA participou) e mensagem de commit descritiva. A Etapa 1 termina com `prd.md`, `spec.md`, `agents.md`, histórico em `prompts/` e versionamento no repositório — **não exige** banco populado, APIs testadas nem dashboard em produção. Na Etapa 5, os testes devem incluir soma dos pesos = 1, notas em [0,100], contribuições somando `nota_final`, top 10, notas e posições invariáveis em duas execuções seguidas com `FORCAR_RECALCULO` ativo e sem dados novos, exclusão de municípios fora da faixa, crescimento exclusivamente Censo 2022 → estimativa e correlações de Spearman documentadas.
 
 ## Histórico de alterações
 
 - **v1.1 — 14/12/2026:** reforça regras da Bronze histórica, controle e hash, reaproveitamento seguro da Fase 1, `UPSERT` Silver, Gold transacional, fonte única de parâmetros, nomes `nota_*`, calendário, fontes pendentes e validação do ranking. (D1–D11; Incoerências 1–4)
+- **v1.2 — 14/12/2026:** consolida parâmetros de rede, recaptura e recálculo na fonte única; fixa o gatilho de atualização Silver/Gold e o teste de reprodutibilidade forçada. (A3–A4)
