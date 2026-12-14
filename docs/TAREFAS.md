@@ -33,6 +33,7 @@
 - **Ranking sensível aos pesos:** com pesos iguais ficam 6 das 10, entre elas as 5 primeiras.
 - **Concentração, decidida em 13/12 (PRD v1.4 §5.7):** 7 das 10 são de Santa Catarina, e Balneário Camboriú, Itajaí e Itapema são vizinhas. Sem limite na nota nem por estado; o **Top 5 recomendado** pega no máximo 1 cidade por região imediata. Já está na gold (`posicao_recomendada`) e na checagem Q17.
 - **Pendente:** rodar o pipeline completo desde as APIs. O Banco Central respondeu 502 e 503 durante a T07 e a T08.
+- **Pendente na gold — quando o ritmo muda (PRD v1.6 §5.6):** a gold libera 5 lojas já no primeiro mês Favorável; o PRD pede 2 meses seguidos. Hoje não muda nada (a leitura é Neutro). Falta comparar com a leitura do mês anterior em `momento_expansao` e ajustar a Q17.
 
 ## Atenção: achados das revisões da T06 e da T07 para as próximas tarefas
 - **T09 e T11 — ano pela metade:** a marca d'água é `max(ano)`. Se um período novo entrar sem algumas UFs, o incremental acha que já tem o ano e nunca completa. Sugestão: só contar ano completo. Muda o spec §7.

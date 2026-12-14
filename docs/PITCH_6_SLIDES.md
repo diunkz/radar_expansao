@@ -40,7 +40,7 @@
   - **Robustez:** "X de 10 cidades se mantêm no Top 10 com pesos iguais" (menos de 7: dizer que o ranking é sensível aos pesos e quais cidades mudam) e "a penalidade de diluição trocou Y cidades do Top 10".
   - **Semáforo** com os números (Selic e variação em 12 meses, IPCA 12m geral × farma, dólar em 12 meses) e a leitura.
   - **Recomendação** conforme a leitura (número de `momento_expansao.lojas_recomendadas_agora`, PRD §5.6):
-    - Favorável → "abrir as 5 do plano, contando as já abertas, começando pelas primeiras da lista";
+    - Favorável (2 meses seguidos; no primeiro, vale o ritmo do Neutro) → "abrir as 5 do plano, contando as já abertas, começando pelas primeiras da lista";
     - Neutro → "abrir as 2 primeiras da lista recomendada e reavaliar o semáforo no 2º semestre de 2027";
     - Cautela → "**segurar o caixa**: no máximo 1 loja, ou nenhuma, e usar a lista como fila de prioridade quando o momento virar" (o Datacast defende essa leitura: C20).
 - **Visual:** print da tela Ranking (tabela com barras e ⚠️) — números **reais** da gold.

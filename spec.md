@@ -609,7 +609,8 @@ where g.municipio_id = 3509502;   -- Campinas-SP (troque à vontade)
 
 - Credencial: **uma única** credencial Postgres chamada **"Supabase Radar"**, apontando para o **pooler** do alvo da vez (host copiado do painel, porta 5432, usuário `postgres.<project_ref>`, SSL ligado). Trocar dev → oficial = editar os campos dessa credencial; os nós não mudam (`docs/AMBIENTES.md` §3).
 - Exportar como `n8n/radar_expansao_semanal.json` (o export **não leva senhas**, só a referência da credencial) e salvar o **print de uma execução verde** em `docs/img/n8n_execucao_ok.png`.
-- **Plano B** (se o n8n Cloud não estiver disponível): n8n self-hosted com Docker e nó **Execute Command** rodando `python -m src.pipeline --modo incremental`.
+- **Hospedagem, decidida em 13/12:** a partir do D5, **n8n Cloud (trial)**, porque o agendamento de segunda, 06:30, não pode depender de um computador ligado. Até lá, o teste da T11 roda no **Docker local** (`n8n/docker-compose.yml`), gravando só no dev.
+- **Plano B: o mesmo Docker**, se o Cloud ficar indisponível ou o trial acabar. O JSON do workflow é o mesmo; muda só onde ele roda, e a credencial é criada de novo. Nesse caso, o agendamento só roda com o computador e o Docker ligados. A imagem oficial do n8n não traz Python, então o workflow não chama o `src.pipeline`.
 
 ---
 
