@@ -41,7 +41,7 @@ description: Regras de raciocínio de negócio (com fonte) que toda decisão, te
 | Como medir o poder de compra? (T08) | **Renda das famílias** do Censo 2022 no lugar do PIB per capita, com aviso "PIB atípico". Plano B: PIB per capita limitado no percentil 90 | PRD §5.2 e §5.3.1, spec D-17 e D-18 |
 | Cidades da Grande São Paulo entram? (T08) | **Não**: a Vitalis já atua lá (`regiao_atual_do_cliente`) | PRD §5.1, spec D-19 |
 | Duas lojas em cidades vizinhas? (T08) | Sem limite na nota nem por estado; o **Top 5 recomendado** pega no máximo 1 cidade por região imediata do IBGE | PRD §5.7, spec D-20 |
-| Quantas lojas abrir em cada leitura do semáforo? | Favorável **5**; Neutro **2** e reavaliar no 2º semestre; Cautela **no máximo 1**, ou nenhuma | PRD §5.6, spec D-21 |
+| Quantas lojas abrir em cada leitura do semáforo? | Favorável **5**, só no 2º mês seguido (no 1º, **2**); Neutro **2** e reavaliar no 2º semestre; Cautela **no máximo 1**, ou nenhuma, já no 1º mês | PRD §5.6, spec D-21 e D-22 |
 | Com o que comparar na página "A história do Radar"? (T19) | Ranking ingênuo: metade crescimento, metade PIB per capita | PRD §5.8 |
 
 ## 4. Glossário de negócio

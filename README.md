@@ -49,6 +49,7 @@ O semáforo diz **quantas** lojas abrir agora, e a lista diz **quais**:
 | Leitura | Lojas para abrir agora |
 |---|---|
 | 🟢 Favorável por 2 meses seguidos | As 5 do plano, contando as já abertas |
+| 🟢 Favorável no 1º mês | 2, até a próxima leitura confirmar |
 | 🟡 **Neutro (hoje)** | **2, e reavaliar no 2º semestre de 2027** |
 | 🔴 Cautela | No máximo 1 (a 1ª da lista), ou nenhuma: segurar o caixa |
 

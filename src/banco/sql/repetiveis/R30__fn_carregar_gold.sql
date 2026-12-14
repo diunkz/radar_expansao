@@ -27,7 +27,7 @@ declare
   v_pib_atipico numeric;    -- quantas vezes a mediana do estado
   v_lojas       int;        -- cidades na recomendação
   v_por_regiao  int;        -- máximo delas na mesma região imediata
-  v_neutro      int;        -- lojas para abrir agora em cada leitura; em Favorável, v_lojas
+  v_neutro      int;        -- lojas para abrir agora em cada leitura; em Favorável confirmado, v_lojas
   v_cautela     int;
 begin
   perform pg_advisory_xact_lock(hashtext('gold.fn_carregar_gold'));
@@ -364,13 +364,11 @@ begin
     select c.*, lag(c.ipca_12m, 3) over (order by c.ano_mes) as ipca_3m_antes
     from gold.contexto_macro c
   ),
-  referencia as (
-    -- Último mês fechado com tudo o que os 4 sinais precisam.
+  validos as (
+    -- Meses fechados com tudo o que os 4 sinais precisam.
     select * from historico h
     where h.mes_completo and h.selic_var_12m_pp is not null and h.cambio_var_12m_pct is not null
       and h.ipca_12m is not null and h.ipca_3m_antes is not null and h.spread_farma_vs_geral_pp is not null
-    order by h.ano_mes desc
-    limit 1
   ),
   sinais as (
     select
@@ -383,7 +381,7 @@ begin
            when r.cambio_var_12m_pct <= c_alta_cambio_pct then 'amarelo' else 'vermelho' end as cambio,
       case when r.spread_farma_vs_geral_pp >= 0           then 'verde'
            when r.spread_farma_vs_geral_pp >= c_margem_pp then 'amarelo' else 'vermelho' end as margem
-    from referencia r
+    from validos r
   ),
   pontos as (
     select
@@ -396,7 +394,6 @@ begin
     select
       p.*,
       case when p.pontuacao >= 2 then 'Favorável' when p.pontuacao <= -2 then 'Cautela' else 'Neutro' end as leitura,
-      case when p.pontuacao >= 2 then v_lojas when p.pontuacao <= -2 then v_cautela else v_neutro end as lojas,
       -- Números no formato brasileiro, para a frase.
       replace(to_char(p.selic_meta_fim_mes, 'FM990.00'), '.', ',')            as t_selic,
       translate(to_char(p.selic_var_12m_pp, 'FMSG990.00'), '.-', ',−')        as t_selic_var,
@@ -408,16 +405,30 @@ begin
       translate(to_char(p.cambio_var_12m_pct, 'FMSG990.0'), '.-', ',−')       as t_dolar_var
     from pontos p
   ),
+  atual as (
+    -- O mês mais recente e a leitura do mês logo antes dele, pelo calendário: um mês sem dado fica vazio.
+    -- Cautela vale na hora; Favorável só libera todas as lojas no 2º mês seguido (prd.md §5.6).
+    select
+      l.*,
+      a.leitura as leitura_anterior,
+      case when l.leitura = 'Cautela' then v_cautela
+           when l.leitura = 'Favorável' and a.leitura = 'Favorável' then v_lojas
+           else v_neutro end as lojas
+    from leituras l
+    left join leituras a on a.ano_mes = (l.ano_mes - interval '1 month')::date
+    order by l.ano_mes desc
+    limit 1
+  ),
   frases as (
     select l.*, l.lojas || case when l.lojas = 1 then ' loja' else ' lojas' end as t_lojas
-    from leituras l
+    from atual l
   ),
   gravadas as (
     insert into gold.momento_expansao
       (data_referencia, sinal_juros, sinal_inflacao, sinal_cambio, sinal_margem, pontuacao, leitura_geral,
-       lojas_recomendadas_agora, texto_explicativo)
+       leitura_mes_anterior, lojas_recomendadas_agora, texto_explicativo)
     select
-      l.ano_mes, l.juros, l.inflacao, l.cambio, l.margem, l.pontuacao, l.leitura, l.lojas,
+      l.ano_mes, l.juros, l.inflacao, l.cambio, l.margem, l.pontuacao, l.leitura, l.leitura_anterior, l.lojas,
       'Selic em ' || l.t_selic || '% ao ano (' || l.t_selic_var || ' p.p. em 12 meses): '
       || case l.juros when 'verde'    then 'crédito mais barato que há um ano'
                       when 'vermelho' then 'crédito mais caro que há um ano'
@@ -435,12 +446,16 @@ begin
                        when 'vermelho' then 'insumo importado bem mais caro'
                        else 'insumo importado um pouco mais caro' end
       || '. Leitura: ' || l.leitura || ' — '
-      || case l.leitura
-           when 'Favorável' then 'acelerar: abrir as ' || l.t_lojas || ' do plano, contando as já abertas, na ordem '
-                                 || 'da lista recomendada.'
-           when 'Cautela'   then 'segurar o caixa: abrir no máximo ' || l.t_lojas || ', ou nenhuma. Se abrir, '
-                                 || 'começar pela 1ª da lista recomendada. A lista fica como prioridade para '
-                                 || 'quando o cenário melhorar.'
+      || case
+           when l.leitura = 'Favorável' and l.lojas < v_lojas then
+             'o cenário é bom, mas só vale acelerar após 2 meses seguidos. Por enquanto, abrir '
+             || l.t_lojas || ', as primeiras da lista recomendada. Se a próxima leitura mensal também for '
+             || 'Favorável, sobe para as ' || v_lojas || ' do plano, contando as já abertas.'
+           when l.leitura = 'Favorável' then
+             'acelerar: abrir as ' || l.t_lojas || ' do plano, contando as já abertas, na ordem da lista recomendada.'
+           when l.leitura = 'Cautela' then
+             'segurar o caixa: abrir no máximo ' || l.t_lojas || ', ou nenhuma. Se abrir, começar pela 1ª da lista '
+             || 'recomendada. A lista fica como prioridade para quando o cenário melhorar.'
            else 'abrir agora ' || l.t_lojas || ', na ordem da lista recomendada, e reavaliar no 2º semestre.'
          end
     from frases l

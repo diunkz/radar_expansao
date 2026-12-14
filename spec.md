@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Versão** | v1.5 — 13/12/2026 (ritmo de abertura conforme o semáforo, D-21) · v1.4 (Top 5 recomendado por região imediata, D-20) · v1.3 (renda das famílias, aviso de PIB atípico e região do cliente: D-17 a D-19) · v1.2 (v1.1 + penalidade de diluição na nota, D-15; base de negócio e subagente de revisão; ambientes dev/oficial e migrations versionadas, D-16) |
+| **Versão** | v1.6 — 13/12/2026 (Favorável só libera as 5 lojas no 2º mês seguido, D-22) · v1.5 (ritmo de abertura conforme o semáforo, D-21) · v1.4 (Top 5 recomendado por região imediata, D-20) · v1.3 (renda das famílias, aviso de PIB atípico e região do cliente: D-17 a D-19) · v1.2 (v1.1 + penalidade de diluição na nota, D-15; base de negócio e subagente de revisão; ambientes dev/oficial e migrations versionadas, D-16) |
 | **Relacionados** | `prd.md` (o quê e por quê) · `agents.md` (regras para a IA) · `docs/REFERENCIA_APIS.md` (códigos e pegadinhas testados) · `docs/negocio/` (princípios de negócio PN-01 a PN-14, Datacast) |
 | **Regra de ouro** | Mudou tabela, coluna, regra ou endpoint? **Atualize este arquivo no mesmo commit.** |
 
@@ -368,7 +368,8 @@ create table if not exists gold.momento_expansao (               -- P13
   leitura_geral     text not null check (leitura_geral   in ('Favorável','Neutro','Cautela')),
   texto_explicativo text not null,            -- frase pronta para o app, com os números
   calculado_em      timestamptz not null default now(),
-  lojas_recomendadas_agora smallint           -- V007: máximo de lojas para abrir agora (PRD §5.6); em Cautela, 1 ou nenhuma
+  lojas_recomendadas_agora smallint,          -- V007: máximo de lojas para abrir agora (PRD §5.6); em Cautela, 1 ou nenhuma
+  leitura_mes_anterior text check (leitura_mes_anterior in ('Favorável','Neutro','Cautela'))  -- V008: nula se faltar dado naquele mês
 );
 ```
 
@@ -499,7 +500,8 @@ Uma linha para o **último mês completo com Selic, câmbio, IPCA e IPCA farma**
 - `sinal_inflacao` compara `ipca_12m` com o teto (4,5%) e com o `ipca_12m` de **3 meses antes** para saber se acelera ou desacelera.
 - `sinal_margem` usa `spread_farma_vs_geral_pp` (≥ 0 verde; de −2 a 0 amarelo; abaixo de −2 vermelho, como no PRD).
 - `pontuacao` = soma (verde +1, amarelo 0, vermelho −1); `leitura_geral`: ≥ +2 Favorável, ≤ −2 Cautela, senão Neutro.
-- `lojas_recomendadas_agora` (D-21): Favorável → item `recomendacao_lojas` (5); Neutro → `ritmo_neutro` (2); Cautela → `ritmo_cautela` (1, o máximo). Quais lojas: `posicao_recomendada <= lojas_recomendadas_agora`. A função para se um item faltar ou se a leitura pior mandar abrir mais que a melhor.
+- `leitura_mes_anterior` (D-22): a leitura do mês logo antes, pelo calendário, refeita com os dados de hoje. Se faltar dado naquele mês, fica nula e conta como "não confirmou".
+- `lojas_recomendadas_agora` (D-21 e D-22): Favorável **nos dois meses** → item `recomendacao_lojas` (5); Favorável só no mês atual → `ritmo_neutro` (2), e o texto diz que falta confirmar; Neutro → `ritmo_neutro` (2); Cautela → `ritmo_cautela` (1, o máximo). Quais lojas: `posicao_recomendada <= lojas_recomendadas_agora`. A função para se um item faltar ou se a leitura pior mandar abrir mais que a melhor.
 
 `texto_explicativo` (exemplo de formato; os números do exemplo são ilustrativos, o texto real usa os da gold): *"Selic em 13,75% (−1,25 p.p. em 12 meses): crédito mais barato, mas ainda caro — o payback de uma loja nova fica mais longo. IPCA 12m em 4,82%, acima do teto de 4,5%. Remédio subiu 3,34% em 12 meses, 1,48 p.p. abaixo da inflação geral: custos sobem mais rápido que o preço. Dólar +X% em 12 meses. Leitura: Neutro — abrir agora 2 lojas, na ordem da lista recomendada, e reavaliar no 2º semestre."* Na leitura **Cautela**, o texto diz explicitamente **segurar o caixa**: no máximo 1 loja, ou nenhuma.
 
@@ -542,7 +544,7 @@ Depois de gravar na bronze: `select * from silver.fn_carregar_silver();` e `sele
 | P10 Selic | contexto_macro | selic_meta_fim_mes, selic_var_12m_pp | Cenário |
 | P11 Inflação geral e farma | contexto_macro | ipca_12m, ipca_farma_12m, spread_farma_vs_geral_pp | Cenário |
 | P12 Dólar | contexto_macro | cambio_medio_mes, cambio_var_12m_pct | Cenário |
-| P13 Expandir agora? | momento_expansao | sinal_*, pontuacao, leitura_geral, lojas_recomendadas_agora, texto_explicativo | Cenário (semáforo) |
+| P13 Expandir agora? | momento_expansao | sinal_*, pontuacao, leitura_geral, leitura_mes_anterior, lojas_recomendadas_agora, texto_explicativo | Cenário (semáforo) |
 
 ---
 
@@ -586,7 +588,7 @@ where g.municipio_id = 3509502;   -- Campinas-SP (troque à vontade)
 | Q14 | Notas, alerta e penalidade | `nota_base` = soma de peso × nota; quem tem valor maior não tem nota menor; `alerta_diluicao` = população crescendo mais que o PIB real; `nota_final = round(nota_base * fator_penalidade, 1)` em 100% dos elegíveis; `fator_penalidade = 0,90` ⇔ `alerta_diluicao = true`; `pib_atipico` com a mediana do estado refeita; `versao_metodologia` igual à da metodologia em vigor; `posicao_nacional` e `posicao_uf` refeitas a partir da `nota_final`. Refeito por outro caminho, não só relido |
 | Q15 | Alcance do alerta (informativo, não bloqueia) | imprimir % de elegíveis com alerta, quantos do Top 10 a penalidade troca. (O peso do agro no PIB não é medido: a bronze só tem o PIB total.) Se o alerta pegar menos de 5% ou mais de 60% dos elegíveis, ou trocar > 3 do Top 10, **revisar com o squad** (PRD §5.3) |
 | Q16 | Municípios por ano em `populacao_estimada` e `pib_mil_reais`, em **todos** os anos | ≥ 5.570 linhas e ≥ 5.550 com valor por ano, sem ano faltando no meio (fora 2007, 2010, 2022 e 2023 da população, que o IBGE não publicou). Pega ano perdido ou pela metade, que Q2 e Q3 só veem no mais recente. E os 4 indicadores do Censo (população, 60+, área e renda) com ≥ 5.570 valores: sem eles, um estado sumiria do ranking |
-| Q17 | Top 5 recomendado e ritmo | tantas cidades quantas em `recomendacao_lojas`, todas elegíveis e na ordem do ranking; nenhuma região imediata acima do limite; toda cidade pulada tem, na lista, uma melhor da mesma região; região da gold igual à da silver; `lojas_recomendadas_agora` e o texto iguais ao item da metodologia para a leitura |
+| Q17 | Top 5 recomendado e ritmo | tantas cidades quantas em `recomendacao_lojas`, todas elegíveis e na ordem do ranking; nenhuma região imediata acima do limite; toda cidade pulada tem, na lista, uma melhor da mesma região; região da gold igual à da silver; `data_referencia` é o mês válido mais recente; `leitura_geral` e `leitura_mes_anterior` refeitas a partir do `contexto_macro`; `lojas_recomendadas_agora` e o texto iguais ao item da metodologia para as duas leituras |
 
 ---
 
@@ -774,3 +776,4 @@ streamlit run src/app/app.py
 | D-19 | Municípios da região do cliente fora (`regiao_atual_do_cliente`), com a lista da API de localidades e o nome da região em `gold.metodologia_ranking.valor_texto` | Lista fixa de 39 códigos no SQL | Rastreável até a bronze; para outro cliente, troca-se só o nome. Região inexistente para a carga, em vez de não excluir ninguém |
 | D-20 | **Top 5 recomendado = no máximo 1 cidade por região imediata do IBGE**, em `posicao_recomendada`; nota e posição não mudam | Desconto na nota da vizinha; limite por estado; distância em km; tabela separada | Decisão do squad (13/12). Evita duas lojas disputando o mesmo cliente: Balneário Camboriú, Itajaí e Itapema são da mesma região. A nota mede a cidade, e vizinha melhor não a piora. Distância exigiria coordenadas, fora das duas APIs. Coluna no ranking em vez de tabela: uma fonte só |
 | D-21 | **Ritmo de abertura** em `momento_expansao.lojas_recomendadas_agora`: Favorável 5, Neutro 2, Cautela no máximo 1 | Só o texto da leitura; mudar a lista conforme o semáforo | Decisão do squad (13/12). O diretor precisa de um número, não só de "abrir as melhores". A lista não muda, porque macro não diferencia cidades (D-08) |
+| D-22 | **Favorável só libera as 5 lojas no 2º mês seguido**, comparando com `leitura_mes_anterior`, calculada na própria carga; Cautela vale na hora | Guardar o histórico das leituras numa tabela; exigir 2 meses também para Cautela | Decisão do squad (13/12, PRD §5.6). Loja aberta cedo custa caro para desfazer; esperar um mês custa pouco. Recalcular dispensa histórico e funciona desde a 1ª carga. Custo: se o IBGE revisar o mês passado, a leitura anterior muda junto |

@@ -111,8 +111,8 @@ def test_recomendacao_nao_muda_a_nota_nem_a_posicao():
 def test_ritmo_de_abertura_segue_a_leitura_e_o_prd():
     """prd.md §5.6: Favorável 5, Neutro 2, Cautela no máximo 1. Os números ficam no seed."""
     assert (
-        "case when p.pontuacao >= 2 then v_lojas when p.pontuacao <= -2 then v_cautela else v_neutro end"
-        in GOLD
+        "case when l.leitura = 'Cautela' then v_cautela "
+        "when l.leitura = 'Favorável' and a.leitura = 'Favorável' then v_lojas else v_neutro end" in GOLD
     )
     assert "v_cautela <= v_neutro and v_neutro <= v_lojas) is not true" in GOLD[: GOLD.index("truncate ")]
     seed = sql_de("R12__gold_seeds.sql")
@@ -122,6 +122,13 @@ def test_ritmo_de_abertura_segue_a_leitura_e_o_prd():
         ("ritmo_cautela", "0", "1"),
     ):
         assert re.search(rf"\('{item}', 'recomendacao', '[^']+', '[^']+', {minimo}, {maximo}, null,", seed)
+
+
+def test_mes_anterior_e_o_do_calendario():
+    """Se faltar dado no mês anterior, ele não vira "o último mês com dado": fica vazio e não confirma."""
+    assert "left join leituras a on a.ano_mes = (l.ano_mes - interval '1 month')::date" in GOLD
+    assert "lag(l.leitura" not in GOLD
+    assert "when l.leitura = 'Favorável' and l.lojas < v_lojas then" in GOLD  # o texto explica a espera
 
 
 def test_recomendacao_incompleta_desfaz_a_carga():

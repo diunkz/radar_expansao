@@ -400,6 +400,24 @@ with regra as (
 ),
 lista as (
   select * from gold.ranking_expansao where posicao_recomendada is not null
+),
+-- A leitura de cada mês refeita a partir do contexto_macro, com os limites do prd.md §5.6.
+leituras as (
+  select c.ano_mes,
+         case when p.pontos >= 2 then 'Favorável'
+              when p.pontos <= -2 then 'Cautela' else 'Neutro' end as leitura
+  from gold.contexto_macro c
+  join gold.contexto_macro a on a.ano_mes = (c.ano_mes - interval '3 months')::date
+  cross join lateral (
+    select case when c.selic_var_12m_pp <= -1 then 1 when c.selic_var_12m_pp >= 1 then -1 else 0 end
+         + case when c.ipca_12m <= 4.5 then 1 when c.ipca_12m < a.ipca_12m then 0 else -1 end
+         + case when c.cambio_var_12m_pct <= 0 then 1 when c.cambio_var_12m_pct <= 10 then 0 else -1 end
+         + case when c.spread_farma_vs_geral_pp >= 0 then 1
+                when c.spread_farma_vs_geral_pp >= -2 then 0 else -1 end as pontos
+  ) p
+  where c.mes_completo
+    and num_nulls(c.selic_var_12m_pp, c.ipca_12m, a.ipca_12m, c.cambio_var_12m_pct,
+                  c.spread_farma_vs_geral_pp) = 0
 )
 select
   g.lojas, g.por_regiao,
@@ -427,12 +445,17 @@ select
           is distinct from (m.regiao_imediata_id, m.regiao_imediata_nome)
   ) as regioes_divergentes,
   (select count(*) from gold.momento_expansao s
+   left join leituras h on h.ano_mes = s.data_referencia
+   left join leituras b on b.ano_mes = (s.data_referencia - interval '1 month')::date
    left join gold.metodologia_ranking t
      on t.perfil = 'proximidade'
-    and t.item_id = case s.leitura_geral when 'Favorável' then 'recomendacao_lojas'
-                                         when 'Neutro'    then 'ritmo_neutro'
-                                         when 'Cautela'   then 'ritmo_cautela' end
-    where s.lojas_recomendadas_agora is distinct from t.valor_max
+    and t.item_id = case when h.leitura = 'Cautela' then 'ritmo_cautela'
+                         when h.leitura = 'Favorável' and b.leitura = 'Favorável' then 'recomendacao_lojas'
+                         else 'ritmo_neutro' end
+    where s.data_referencia is distinct from (select max(l.ano_mes) from leituras l)
+       or s.leitura_geral is distinct from h.leitura
+       or s.leitura_mes_anterior is distinct from b.leitura
+       or s.lojas_recomendadas_agora is distinct from t.valor_max
        or s.texto_explicativo not like '%' || t.valor_max::int || ' loja%'
   ) as ritmos_errados,
   (select max(s.lojas_recomendadas_agora) from gold.momento_expansao s) as agora

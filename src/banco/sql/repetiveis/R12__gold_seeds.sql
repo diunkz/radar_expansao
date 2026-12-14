@@ -60,9 +60,9 @@ itens (item_id, item_tipo, descricao, indicador_fonte, valor_min, valor_max, fat
     ('recomendacao_por_regiao', 'recomendacao', 'Máximo de cidades da mesma região imediata na recomendação',
      'IBGE localidades (regiões imediatas)', null, 1, null, 'PN-03',
      'Região imediata reúne cidades em que as pessoas se deslocam para compras, trabalho e saúde. Duas lojas ali poderiam dividir o mesmo cliente. Não muda a nota nem a posição.'),
-    ('ritmo_neutro', 'recomendacao', 'Quantas lojas abrir agora quando o semáforo está Neutro',
+    ('ritmo_neutro', 'recomendacao', 'Quantas lojas abrir agora quando o semáforo está Neutro, ou Favorável ainda sem o 2º mês seguido',
      'Decisão do squad sobre a leitura do semáforo', null, 2, null, 'PN-08',
-     'Abrir as primeiras da lista e reavaliar no 2º semestre limita o risco sem parar o plano. Com o semáforo Favorável, valem todas as lojas do plano.'),
+     'Abrir as primeiras da lista e reavaliar no 2º semestre limita o risco sem parar o plano. Todas as lojas do plano só são liberadas com 2 meses seguidos de leitura Favorável.'),
     ('ritmo_cautela', 'recomendacao', 'Máximo de lojas para abrir agora quando o semáforo está em Cautela (pode ser nenhuma)',
      'Decisão do squad sobre a leitura do semáforo', 0, 1, null, 'PN-08',
      'Com o cenário contra, segurar o caixa é uma recomendação válida. A lista fica como prioridade para quando o cenário melhorar.')

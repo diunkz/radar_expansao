@@ -33,7 +33,7 @@
 - **Ranking sensível aos pesos:** com pesos iguais ficam 6 das 10, entre elas as 5 primeiras.
 - **Concentração, decidida em 13/12 (PRD v1.4 §5.7):** 7 das 10 são de Santa Catarina, e Balneário Camboriú, Itajaí e Itapema são vizinhas. Sem limite na nota nem por estado; o **Top 5 recomendado** pega no máximo 1 cidade por região imediata. Já está na gold (`posicao_recomendada`) e na checagem Q17.
 - **Pendente:** rodar o pipeline completo desde as APIs. O Banco Central respondeu 502 e 503 durante a T07 e a T08.
-- **Pendente na gold — quando o ritmo muda (PRD v1.6 §5.6):** a gold libera 5 lojas já no primeiro mês Favorável; o PRD pede 2 meses seguidos. Hoje não muda nada (a leitura é Neutro). Falta comparar com a leitura do mês anterior em `momento_expansao` e ajustar a Q17.
+- **Quando o ritmo muda (PRD v1.6 §5.6), feito em 13/12:** a gold compara com `leitura_mes_anterior` e só libera as 5 lojas no 2º mês Favorável seguido. A Q17 refaz as duas leituras.
 
 ## Atenção: achados das revisões da T06 e da T07 para as próximas tarefas
 - **T09 e T11 — ano pela metade:** a marca d'água é `max(ano)`. Se um período novo entrar sem algumas UFs, o incremental acha que já tem o ano e nunca completa. Sugestão: só contar ano completo. Muda o spec §7.
@@ -57,10 +57,10 @@
 ### T20 — `src/pitch/gerar_pitch.py`
 - **Comando:** `python -m src.pitch.gerar_pitch --alvo dev|oficial --saida docs/pitch/radar_vitalis.pptx`. Só lê a gold; imprime o alvo no início. A versão final sai do `oficial`.
 - **Estrutura:** uma função por slide, na ordem do roteiro, mais `ler_gold()`, que junta o Top 5 recomendado (`posicao_recomendada`), robustez, trocas pela penalidade, avisos e semáforo. O texto fixo fica no código, igual ao roteiro; os números vêm todos da gold.
-- **Slide 4:** Top 5 recomendado com nota e "por quê", estabilidade com pesos iguais, semáforo e a recomendação escolhida pela leitura (Favorável, Neutro ou Cautela). Gráficos nativos do PowerPoint, para o squad poder editar.
+- **Slide 4:** Top 5 recomendado com nota e "por quê", estabilidade com pesos iguais, semáforo e a recomendação escolhida pela leitura (Favorável confirmado, Favorável no 1º mês, Neutro ou Cautela). Gráficos nativos do PowerPoint, para o squad poder editar.
 - **Itens que não vêm da gold:** print do n8n, print do app, link e QR. Se faltar o arquivo em `docs/img/`, o slide mostra "FALTA: …" e o comando avisa.
 - **Dependência nova:** `python-pptx` no `requirements.txt`, com a justificativa no commit; conferir antes a instalação no Python 3.14. A pasta `src/pitch/` entra na tabela do `agents.md` §5.
-- **Testes (sem banco):** 6 slides exatos; números do slide 4 iguais aos da gold falsa; as três leituras do semáforo mudam a recomendação; toda frase entre aspas está em `datacast_citacoes.md`; nenhum nome de cidade no código.
+- **Testes (sem banco):** 6 slides exatos; números do slide 4 iguais aos da gold falsa; os quatro casos do semáforo (Favorável confirmado ou no 1º mês, Neutro, Cautela) mudam a recomendação; toda frase entre aspas está em `datacast_citacoes.md`; nenhum nome de cidade no código.
 - **Cuidados:** 1 mensagem e 1 visual por slide, rodapé com fonte e data, visual do `docs/DESIGN_APP.md`. Gerar de novo sobrescreve edição manual: ajustes finos ficam para depois da última geração.
 
 ## Grafo de dependências

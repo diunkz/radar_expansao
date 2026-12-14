@@ -180,7 +180,7 @@ O PIB continua no projeto: no alerta de diluição (§5.3), no aviso de PIB atí
 
 - **Quando o ritmo muda — ✅ decidido em 13/12:** se a leitura mudar antes do 2º semestre, não é preciso esperar a reavaliação.
   - **Cautela vale na hora:** já no primeiro mês, segurar o caixa.
-  - **Favorável só vale após 2 meses seguidos:** no primeiro mês, o ritmo continua o do Neutro (2 lojas). Se o mês seguinte confirmar, passa a 5.
+  - **Favorável só vale após 2 meses seguidos:** no primeiro mês, o ritmo continua o do Neutro (2 lojas). Se o mês seguinte confirmar, passa a 5. Se faltar dado do mês anterior, conta como não confirmado.
   - **Por quê:** uma loja aberta cedo demais custa caro para desfazer; esperar um mês para confirmar custa pouco.
 - O semáforo é recalculado todo mês. A lista não muda por causa dele: macro não entra na nota (PN-07).
 - Os números ficam em `gold.metodologia_ranking` (itens `recomendacao_lojas`, `ritmo_neutro` e `ritmo_cautela`), e o resultado em `gold.momento_expansao.lojas_recomendadas_agora`. Em Cautela, o número gravado é o máximo (1), e o texto diz que pode ser nenhuma.
