@@ -19,9 +19,9 @@ Exigência do desafio: salvar os **principais prompts de cada etapa**, com **o p
 | 005 | 2 – Exploração | Notebook de exploração das APIs do IBGE e do BCB + tabela confirmado × spec | Claude Code | `005_exploracao_apis.md` |
 | 006 | 1 – Planejamento | Repositório Git, contexto em `docs/`, `.venv`, launcher e testes dos hooks | Claude Code | `006_planejamento_repositorio_hooks.md` |
 | 007 | 3 – Bronze | Conexão por alvo, DDL das três camadas e cliente IBGE (T01 a T03) | Claude Code | `007_bronze_conexao_ddl_cliente_ibge.md` |
-| 008 | 3 – Bronze | Cliente BCB + backfill | | |
-| 009 | 4 – Silver | Views de achatamento + fn_carregar_silver | | |
-| 010 | 5 – Gold | fn_carregar_gold + ranking + validações | | |
+| 008 | 3 – Bronze | Cliente do Banco Central e carga completa (T05) | Claude Code | `008_bronze_bcb_backfill.md` |
+| 009 | 4 – Silver | Views que abrem o JSON e carga do modelo estrela (T06) | Claude Code | `009_silver_views_carga.md` |
+| 010 | 5 – Gold | Indicadores, ranking, semáforo e checagens (T07) | Claude Code | `010_gold_ranking_semaforo.md` |
 | 011 | 6 – n8n | Workflow incremental | | |
 | 012 | 7 – Streamlit | App + deploy | | |
 | 013 | 8 – README | README + pitch | | |
