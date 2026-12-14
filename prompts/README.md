@@ -22,6 +22,7 @@ Exigência do desafio: salvar os **principais prompts de cada etapa**, com **o p
 | 008 | 3 – Bronze | Cliente do Banco Central e carga completa (T05) | Claude Code | `008_bronze_bcb_backfill.md` |
 | 009 | 4 – Silver | Views que abrem o JSON e carga do modelo estrela (T06) | Claude Code | `009_silver_views_carga.md` |
 | 010 | 5 – Gold | Indicadores, ranking, semáforo e checagens (T07) | Claude Code | `010_gold_ranking_semaforo.md` |
-| 011 | 6 – n8n | Workflow incremental | | |
-| 012 | 7 – Streamlit | App + deploy | | |
-| 013 | 8 – README | README + pitch | | |
+| 011 | 6 – n8n | Teste do n8n gravando na bronze, hook e ritmo do semáforo (T11, parte 1) | Claude Code | `011_n8n_teste_bronze_ritmo.md` |
+| 012 | 6 – n8n | Workflow incremental | | |
+| 013 | 7 – Streamlit | App + deploy | | |
+| 014 | 8 – README | README + pitch | | |
