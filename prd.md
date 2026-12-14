@@ -5,7 +5,7 @@
 | **Produto** | Radar de Expansão (Bússola Pública) |
 | **Cliente** | **Vitalis Farma** (cliente fictício) — rede de farmácias de proximidade |
 | **Vertical** | Varejo farmacêutico (medicamentos, genéricos, higiene e beleza) |
-| **Versão** | v1.4 — 13/12/2026 (v1.3 + Top 5 recomendado com no máximo 1 cidade por região imediata) |
+| **Versão** | v1.5 — 13/12/2026 (v1.4 + ritmo de abertura conforme o semáforo) |
 | **Responsáveis** | Squad `<nome do squad>` — `<nomes>` |
 | **Status** | Critérios, pesos e diluição **decididos** (13/12). Itens ainda marcados com **[DECIDIR]** precisam de confirmação antes do código |
 
@@ -20,6 +20,7 @@
 | **v1.2** | Squad decidiu: posicionamento **proximidade**; densidade **15%**; diluição **alerta + desconto de 10% na nota** (§5.3); citações do Datacast conferidas |
 | **v1.3** | Revisão de negócio do ranking (T08): **Poder de compra** passa a usar a **renda das famílias** (Censo 2022) no lugar do PIB per capita (§5.2); aviso **"PIB atípico"** (§5.3.1); municípios da **Região Metropolitana de São Paulo** fora do ranking (§5.1). Pesos e penalidade não mudaram |
 | **v1.4** | **Top 5 recomendado** com no máximo 1 cidade por **região imediata** do IBGE (§5.7). Notas e posições do ranking não mudam. Na página "A história do Radar", o ranking ingênuo usa crescimento e PIB per capita (§5.8) |
+| **v1.5** | **Ritmo de abertura**: quantas lojas abrir agora em cada leitura do semáforo (§5.6): Favorável 5, Neutro 2, Cautela no máximo 1 |
 
 ---
 
@@ -168,6 +169,17 @@ O PIB continua no projeto: no alerta de diluição (§5.3), no aviso de PIB atí
 
 **Leitura geral** = soma dos pontos: **≥ +2 → Favorável** ("acelerar") · **≤ −2 → Cautela** ("segurar o caixa — a recomendação pode ser não abrir agora") · **demais → Neutro** ("abrir as melhores e reavaliar").
 
+**Ritmo de abertura — ✅ decidido em 13/12:** a leitura diz **quantas** lojas abrir agora; o Top 5 recomendado (§5.7) diz **quais**, na ordem.
+
+| Leitura | Lojas para abrir agora | O que dizemos ao diretor |
+|---|---|---|
+| 🟢 Favorável | **5** | Abrir as 5 do plano, começando pelas primeiras da lista |
+| 🟡 Neutro | **2** | Abrir as 2 primeiras da lista e reavaliar o semáforo no 2º semestre |
+| 🔴 Cautela | **no máximo 1** (ou nenhuma) | Segurar o caixa. Se abrir, só a 1ª da lista |
+
+- O semáforo é recalculado todo mês. A lista não muda por causa dele: macro não entra na nota (PN-07).
+- Os números ficam em `gold.metodologia_ranking` (itens `recomendacao_lojas`, `ritmo_neutro` e `ritmo_cautela`), e o resultado em `gold.momento_expansao.lojas_recomendadas_agora`. Em Cautela, o número gravado é o máximo (1), e o texto diz que pode ser nenhuma.
+
 A leitura **Cautela** é uma recomendação válida, não um erro do modelo. O Datacast defende isso ("Não abram absolutamente nenhuma loja este ano. Deixem o dinheiro no caixa.", 12:58–13:25): abrir com juros e custos altos enforca o balanço, e quem segura o caixa pode comprar ponto mais barato depois. O ranking continua valendo como **lista de prioridade** para quando o semáforo virar.
 
 Limites **[DECIDIR]**. O teto de 4,5% corresponde à meta contínua de 3,0% com tolerância de 1,5 p.p. do CMN — **conferir se segue vigente** antes da entrega. O texto do app sempre mostra também o **nível** da Selic (cair para 13,75% ainda é juro alto) e lembra o custo de oportunidade: com juro alto, o payback da loja se alonga e um título público pode render mais.
@@ -210,7 +222,7 @@ Metade **nota de crescimento da população**, metade **nota de PIB per capita**
 **Negócio**
 - [ ] O app mostra o **Top 5 recomendado** (§5.7) com a nota de cada critério, o alerta de diluição (e o desconto aplicado) e uma frase de "por quê" para cada cidade.
 - [ ] **Teste dos 30 segundos**: alguém de fora do squad abre o link e diz quais 3 cidades priorizar e por quê.
-- [ ] O semáforo responde "acelerar ou segurar o caixa" com os números que o sustentam.
+- [ ] O semáforo responde "acelerar ou segurar o caixa" com os números que o sustentam e diz quantas lojas abrir agora (§5.6).
 - [ ] Ranking **estável** no teste de robustez (§5.5) ou sensibilidade explicada; efeito da penalidade de diluição no Top 10 conhecido (§5.3).
 - [ ] Revisão de negócio feita com o subagente `analista-negocio-farma` (sem violação dos princípios PN-01 a PN-14).
 - [ ] Toda frase do Datacast entre aspas no pitch/README está em `docs/negocio/datacast_citacoes.md` e foi ouvida no áudio.
