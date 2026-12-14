@@ -13,7 +13,7 @@
 | T04 | D2 | Notebook de exploração das APIs (Etapa 2) | §3, `REFERENCIA_APIS.md` | — | Notebook mostra estrutura do JSON, valores especiais (`...`, `-`), 4714 (vars 93/6318/614) e o HTTP 500 do `all × N6[all]` | — | ✅ `c74afb5` |
 | T05 | D3 | Cliente BCB + backfill completo | §3.2, §3 | T03 | Backfill sem erro; contagem por fonte/agregado/série; rodar de novo não duplica | dados-sql | ✅ `2986e8e` |
 | T06 | D3 | Silver: views + `fn_carregar_silver` | §4.2, §5 | T05 | Q1, Q2, Q3, Q8, Q10 ✅; 3 municípios de exemplo com todos os indicadores | dados-sql | ✅ `542596d` |
-| T07 | D4 | Gold: indicadores, ranking (penalidade), macro, momento | §4.3, §6 | T06 | Q1–Q16 ✅; Top 10 com `nota_base`, alerta e `nota_final`; robustez e efeito da penalidade impressos | dados-sql | ⬜ |
+| T07 | D4 | Gold: indicadores, ranking (penalidade), macro, momento | §4.3, §6 | T06 | Q1–Q16 ✅; Top 10 com `nota_base`, alerta e `nota_final`; robustez e efeito da penalidade impressos | dados-sql | ✅ `d19a5f6` |
 | T08 | D4 | Revisão de negócio do ranking (Prompt 6b) | PRD §5 | T07 | Veredito do subagente registrado; squad decide e, se mudar peso/fator, PRD → spec → seed (nova `versao`) | negócio | ⬜ |
 | T09 | D4 | Incremental Python | §7 | T07 | Logo após o backfill: 0 chamadas de dados ao IBGE (só `/periodos`), nada duplicado | dados-sql | ⬜ |
 | T10 | D4 | Testes das regras críticas | §5.3, §6.2 | T07 | `pytest` cobre: parse de valores especiais, lote/fallback, percentil, penalidade (nota × 0,90 só com alerta), sinal de margem | dados-sql | ⬜ |
