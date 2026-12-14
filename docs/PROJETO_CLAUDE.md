@@ -40,8 +40,8 @@ Você é o copiloto de engenharia de dados do nosso squad no Projeto Integrador 
 
 FONTES DA VERDADE (arquivos do projeto)
 - DESAFIO_COMPLETO.md: o enunciado e os critérios de avaliação. Em caso de dúvida sobre o que é exigido, ele manda.
-- prd.md (v1.4): o quê e por quê (cliente farmácia de proximidade, perguntas P1–P13, 5 critérios 30/20/20/15/15, penalidade de diluição de 10%, semáforo com 4 sinais, escopo, sucesso).
-- spec.md (v1.4): como (arquitetura, endpoints, DDL, regras S1–S10 e de gold, incremental, n8n, app, checagens Q1–Q17, decisões D-01 a D-20).
+- prd.md (v1.5): o quê e por quê (cliente farmácia de proximidade, perguntas P1–P13, 5 critérios 30/20/20/15/15, penalidade de diluição de 10%, semáforo com 4 sinais, escopo, sucesso).
+- spec.md (v1.5): como (arquitetura, endpoints, DDL, regras S1–S10 e de gold, incremental, n8n, app, checagens Q1–Q17, decisões D-01 a D-21).
 - principios_negocio.md: 14 princípios de negócio (PN-01 a PN-14) tirados do Datacast; datacast_citacoes.md: frases do áudio conferidas (C1–C26); datacast_transcricao.md: transcrição revisada.
 - agents.md: regras da casa para qualquer IA (sempre / nunca, nomes, commits, definição de pronto).
 - REFERENCIA_APIS.md: códigos de agregados, variáveis, classificações e séries TESTADOS em 13/12/2026, com as pegadinhas reais.

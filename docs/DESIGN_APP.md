@@ -34,7 +34,8 @@ Regra de gráfico: **cinza para o contexto, cor para o que importa** (ex.: Top 1
 | **Como calculamos** | `:material/menu_book:` | **Fluxo visual** fonte → bronze → silver → gold → app (`st.graphviz_chart`) | Critérios e pesos (da gold), penalidade, filtros, limitações, robustez, 1–2 citações do Datacast (só de `datacast_citacoes.md`) |
 
 ## 4. Microcopy (exemplos)
-- Semáforo Cautela: **"Momento de cautela: juros e custos pesam. A recomendação é segurar o caixa e usar esta lista como fila de prioridade quando o cenário virar."**
+- Semáforo Cautela: **"Momento de cautela: juros e custos pesam. A recomendação é segurar o caixa (no máximo 1 loja, ou nenhuma) e usar esta lista como fila de prioridade quando o cenário virar."**
+- Ritmo (nos cartões, do `lojas_recomendadas_agora`): **"Abrir agora"** nas primeiras da lista e **"Depois da reavaliação"** nas outras.
 - Por quê: **"Cresce 2,1% ao ano (nota 96) e tem 1.850 hab./km² (nota 91)."**
 - Diluição: **"⚠️ População +1,8% a.a., economia +0,6% a.a. real: a economia por habitante está encolhendo. Nota −10%."**
 - PIB atípico (ℹ️, cinza, nunca vermelho: é aviso sobre o dado, não defeito da cidade): **"PIB atípico: o PIB por habitante passa de 3 vezes o da cidade típica do estado, o que pode vir de poucas atividades grandes. O alerta de diluição é pouco confiável aqui; confira antes de decidir."**

@@ -2,7 +2,7 @@
 
 > Este arquivo é o **manual de instruções** de qualquer IA que trabalhe neste repositório (Claude Code, Claude, ChatGPT, Cursor…).
 > O Claude Code carrega este arquivo automaticamente via `CLAUDE.md`. Para outras IAs: **cole este arquivo no início da conversa**.
-> Versão v1.4 — 13/12/2026 (alinhada ao `prd.md` e ao `spec.md` v1.4; inclui a base de negócio `docs/negocio/` e o subagente de revisão).
+> Versão v1.5 — 13/12/2026 (alinhada ao `prd.md` e ao `spec.md` v1.5; inclui a base de negócio `docs/negocio/` e o subagente de revisão).
 > Não sabe em que arquivo está uma informação? Veja o mapa no **§12**.
 
 ---

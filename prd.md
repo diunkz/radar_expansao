@@ -173,8 +173,8 @@ O PIB continua no projeto: no alerta de diluição (§5.3), no aviso de PIB atí
 
 | Leitura | Lojas para abrir agora | O que dizemos ao diretor |
 |---|---|---|
-| 🟢 Favorável | **5** | Abrir as 5 do plano, começando pelas primeiras da lista |
-| 🟡 Neutro | **2** | Abrir as 2 primeiras da lista e reavaliar o semáforo no 2º semestre |
+| 🟢 Favorável | **5** | Abrir as 5 do plano, contando as já abertas, começando pelas primeiras da lista |
+| 🟡 Neutro | **2** | Abrir as 2 primeiras da lista e reavaliar o semáforo no 2º semestre de 2027 |
 | 🔴 Cautela | **no máximo 1** (ou nenhuma) | Segurar o caixa. Se abrir, só a 1ª da lista |
 
 - O semáforo é recalculado todo mês. A lista não muda por causa dele: macro não entra na nota (PN-07).

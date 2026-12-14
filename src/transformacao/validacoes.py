@@ -193,7 +193,7 @@ def checar_q5(engine: Engine) -> Resultado:
         and linha["faixas"] == 1
         and linha["penalidades"] == 1
         and linha["avisos"] == 1
-        and linha["recomendacoes"] == 2
+        and linha["recomendacoes"] == 4
         and linha["na_regiao"] >= MINIMO_NA_REGIAO_DO_CLIENTE
         and 0 < (linha["fator"] or 0) < 0.5
         for linha in linhas
@@ -425,7 +425,17 @@ select
   (select count(*) from gold.ranking_expansao r join silver.dim_municipio m using (municipio_id)
     where (r.regiao_imediata_id, r.regiao_imediata_nome)
           is distinct from (m.regiao_imediata_id, m.regiao_imediata_nome)
-  ) as regioes_divergentes
+  ) as regioes_divergentes,
+  (select count(*) from gold.momento_expansao s
+   left join gold.metodologia_ranking t
+     on t.perfil = 'proximidade'
+    and t.item_id = case s.leitura_geral when 'Favorável' then 'recomendacao_lojas'
+                                         when 'Neutro'    then 'ritmo_neutro'
+                                         when 'Cautela'   then 'ritmo_cautela' end
+    where s.lojas_recomendadas_agora is distinct from t.valor_max
+       or s.texto_explicativo not like '%' || t.valor_max::int || ' loja%'
+  ) as ritmos_errados,
+  (select max(s.lojas_recomendadas_agora) from gold.momento_expansao s) as agora
 from regra g
 """
 
@@ -549,7 +559,7 @@ def checar_q15(engine: Engine) -> Resultado:
 
 
 def checar_q17(engine: Engine) -> Resultado:
-    """O Top 5 recomendado desce o ranking sem repetir região imediata e sem pular ninguém à toa."""
+    """O Top 5 recomendado não repete região nem pula ninguém à toa, e o ritmo segue o semáforo."""
     x = db.executar_sql(engine, SQL_Q17)[0]
     problemas = [
         f"{x[chave]} {texto}"
@@ -559,13 +569,17 @@ def checar_q17(engine: Engine) -> Resultado:
             ("regioes_repetidas", "regiões repetidas"),
             ("puladas_sem_motivo", "puladas sem motivo"),
             ("regioes_divergentes", "com região diferente da silver"),
+            ("ritmos_errados", "ritmo de abertura diferente da leitura do semáforo"),
         )
         if x[chave]
     ]
     if not x["lojas"] or x["recomendadas"] != x["lojas"]:
         problemas.append(f"{x['recomendadas']} cidades para {x['lojas'] or 0} lojas")
-    detalhe = "; ".join(problemas) or f"{x['recomendadas']} cidades, no máximo {x['por_regiao']} por região"
-    return Resultado("Q17", "Top 5 recomendado", not problemas, detalhe)
+    detalhe = (
+        "; ".join(problemas)
+        or f"{x['recomendadas']} cidades, no máximo {x['por_regiao']} por região, abrir {x['agora']} agora"
+    )
+    return Resultado("Q17", "Top 5 recomendado e ritmo", not problemas, detalhe)
 
 
 # A gold só é recarregada se estas passarem: dado ruim na silver não chega à tela do cliente.

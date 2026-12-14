@@ -27,6 +27,8 @@ declare
   v_pib_atipico numeric;    -- quantas vezes a mediana do estado
   v_lojas       int;        -- cidades na recomendação
   v_por_regiao  int;        -- máximo delas na mesma região imediata
+  v_neutro      int;        -- lojas para abrir agora em cada leitura; em Favorável, v_lojas
+  v_cautela     int;
 begin
   perform pg_advisory_xact_lock(hashtext('gold.fn_carregar_gold'));
 
@@ -78,12 +80,18 @@ begin
     raise exception 'A gold.metodologia_ranking está sem o limite do aviso de PIB atípico.';
   end if;
   select max(t.valor_max) filter (where t.item_id = 'recomendacao_lojas'),
-         max(t.valor_max) filter (where t.item_id = 'recomendacao_por_regiao')
-    into v_lojas, v_por_regiao
+         max(t.valor_max) filter (where t.item_id = 'recomendacao_por_regiao'),
+         max(t.valor_max) filter (where t.item_id = 'ritmo_neutro'),
+         max(t.valor_max) filter (where t.item_id = 'ritmo_cautela')
+    into v_lojas, v_por_regiao, v_neutro, v_cautela
   from gold.metodologia_ranking t
   where t.perfil = 'proximidade';
   if v_lojas is null or v_por_regiao is null then
     raise exception 'A gold.metodologia_ranking está sem o número de lojas ou o limite por região da recomendação.';
+  end if;
+  -- A leitura pior nunca pode mandar abrir mais lojas que a melhor.
+  if (v_cautela >= 1 and v_cautela <= v_neutro and v_neutro <= v_lojas) is not true then
+    raise exception 'O ritmo de abertura em gold.metodologia_ranking está ausente ou fora de ordem.';
   end if;
   -- Nome de região escrito errado não excluiria ninguém, e o ranking sairia sem avisar.
   if not exists (
@@ -388,6 +396,7 @@ begin
     select
       p.*,
       case when p.pontuacao >= 2 then 'Favorável' when p.pontuacao <= -2 then 'Cautela' else 'Neutro' end as leitura,
+      case when p.pontuacao >= 2 then v_lojas when p.pontuacao <= -2 then v_cautela else v_neutro end as lojas,
       -- Números no formato brasileiro, para a frase.
       replace(to_char(p.selic_meta_fim_mes, 'FM990.00'), '.', ',')            as t_selic,
       translate(to_char(p.selic_var_12m_pp, 'FMSG990.00'), '.-', ',−')        as t_selic_var,
@@ -399,12 +408,16 @@ begin
       translate(to_char(p.cambio_var_12m_pct, 'FMSG990.0'), '.-', ',−')       as t_dolar_var
     from pontos p
   ),
+  frases as (
+    select l.*, l.lojas || case when l.lojas = 1 then ' loja' else ' lojas' end as t_lojas
+    from leituras l
+  ),
   gravadas as (
     insert into gold.momento_expansao
       (data_referencia, sinal_juros, sinal_inflacao, sinal_cambio, sinal_margem, pontuacao, leitura_geral,
-       texto_explicativo)
+       lojas_recomendadas_agora, texto_explicativo)
     select
-      l.ano_mes, l.juros, l.inflacao, l.cambio, l.margem, l.pontuacao, l.leitura,
+      l.ano_mes, l.juros, l.inflacao, l.cambio, l.margem, l.pontuacao, l.leitura, l.lojas,
       'Selic em ' || l.t_selic || '% ao ano (' || l.t_selic_var || ' p.p. em 12 meses): '
       || case l.juros when 'verde'    then 'crédito mais barato que há um ano'
                       when 'vermelho' then 'crédito mais caro que há um ano'
@@ -423,11 +436,14 @@ begin
                        else 'insumo importado um pouco mais caro' end
       || '. Leitura: ' || l.leitura || ' — '
       || case l.leitura
-           when 'Favorável' then 'acelerar, começando pelas melhores praças do ranking.'
-           when 'Cautela'   then 'segurar o caixa: a recomendação pode ser não abrir agora. O ranking fica como '
-                                 || 'lista de prioridade para quando o cenário virar.'
-           else 'abrir as melhores praças e reavaliar.' end
-    from leituras l
+           when 'Favorável' then 'acelerar: abrir as ' || l.t_lojas || ' do plano, contando as já abertas, na ordem '
+                                 || 'da lista recomendada.'
+           when 'Cautela'   then 'segurar o caixa: abrir no máximo ' || l.t_lojas || ', ou nenhuma. Se abrir, '
+                                 || 'começar pela 1ª da lista recomendada. A lista fica como prioridade para '
+                                 || 'quando o cenário melhorar.'
+           else 'abrir agora ' || l.t_lojas || ', na ordem da lista recomendada, e reavaliar no 2º semestre.'
+         end
+    from frases l
     returning 1
   )
   select count(*) into linhas from gravadas;

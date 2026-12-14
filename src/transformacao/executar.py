@@ -58,7 +58,7 @@ order by posicao_sem_penalidade
 """
 MOMENTO = """
 select data_referencia, sinal_juros, sinal_inflacao, sinal_cambio, sinal_margem, pontuacao, leitura_geral,
-       texto_explicativo
+       lojas_recomendadas_agora, texto_explicativo
 from gold.momento_expansao
 """
 MINIMO_ESTAVEL = 7
@@ -124,7 +124,8 @@ def mostrar_resultado(engine: Engine) -> None:
         print(
             f"\nSemáforo de {x['data_referencia']:%m/%Y}: {x['leitura_geral']} ({x['pontuacao']:+d}). "
             f"Juros {x['sinal_juros']}, inflação {x['sinal_inflacao']}, câmbio {x['sinal_cambio']}, "
-            f"margem {x['sinal_margem']}.\n  {x['texto_explicativo']}"
+            f"margem {x['sinal_margem']}. Lojas para abrir agora: {x['lojas_recomendadas_agora']}."
+            f"\n  {x['texto_explicativo']}"
         )
 
 

@@ -1,4 +1,4 @@
-# Pitch executivo — até 6 slides (roteiro) · v1.4
+# Pitch executivo — até 6 slides (roteiro) · v1.5
 
 > Formato exigido: estilo pitch, **até 6 slides**, nesta ordem de temas. ~1 minuto por slide.
 > Público imaginário: **diretor de expansão da Vitalis Farma** + avaliadores técnicos.
@@ -34,15 +34,15 @@
 - **Visual:** diagrama de arquitetura + print do n8n verde.
 
 ## Slide 4 — O ranking final e o que ele recomenda
-- **Título:** "<Cidade 1>, <Cidade 2> e <Cidade 3> lideram — e o momento é <Favorável / Neutro / Cautela>."
+- **Título:** "Começar por <cidades para abrir agora>: o momento é <Favorável / Neutro / Cautela>." (Cidades: as primeiras `lojas_recomendadas_agora` da lista recomendada.)
 - **Conteúdo:**
   - **Top 5 recomendado** (no máximo 1 cidade por região imediata, PRD §5.7) com nota final e a frase "por quê" (os 2 pontos fortes + ⚠️ se houver).
   - **Robustez:** "X de 10 cidades se mantêm no Top 10 com pesos iguais" (menos de 7: dizer que o ranking é sensível aos pesos e quais cidades mudam) e "a penalidade de diluição trocou Y cidades do Top 10".
   - **Semáforo** com os números (Selic e variação em 12 meses, IPCA 12m geral × farma, dólar em 12 meses) e a leitura.
-  - **Recomendação** conforme a leitura:
-    - Favorável → "abrir as 5 em 2027, começando pelas 2 primeiras no 1º semestre";
-    - Neutro → "abrir as 2 melhores e reavaliar o semáforo no 2º semestre";
-    - Cautela → "**segurar o caixa** e usar a lista como fila de prioridade quando o momento virar" (o Datacast defende essa leitura: C20).
+  - **Recomendação** conforme a leitura (número de `momento_expansao.lojas_recomendadas_agora`, PRD §5.6):
+    - Favorável → "abrir as 5 do plano, contando as já abertas, começando pelas primeiras da lista";
+    - Neutro → "abrir as 2 primeiras da lista recomendada e reavaliar o semáforo no 2º semestre de 2027";
+    - Cautela → "**segurar o caixa**: no máximo 1 loja, ou nenhuma, e usar a lista como fila de prioridade quando o momento virar" (o Datacast defende essa leitura: C20).
 - **Visual:** print da tela Ranking (tabela com barras e ⚠️) — números **reais** da gold.
 
 ## Slide 5 — Como a IA foi usada na construção

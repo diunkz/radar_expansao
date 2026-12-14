@@ -19,7 +19,7 @@ def metodologia(**mudanca) -> list[dict]:
             "criterios": 5,
             "faixas": 1,
             "avisos": 1,
-            "recomendacoes": 2,
+            "recomendacoes": 4,
             "na_regiao": 39,
         }
         for perfil in ("pesos_iguais", "premium", "proximidade")
@@ -40,7 +40,7 @@ def metodologia(**mudanca) -> list[dict]:
         (metodologia(criterios=4), False),
         (metodologia(faixas=0), False),
         (metodologia(avisos=0), False),
-        (metodologia(recomendacoes=1), False),
+        (metodologia(recomendacoes=3), False),
         (metodologia(na_regiao=38), False),  # a lista de regiões do IBGE veio incompleta
         (metodologia(na_regiao=1), False),  # só a capital
         (metodologia()[:2], False),
@@ -201,6 +201,8 @@ CERTO = {
         "puladas_sem_motivo": 0,
         "regioes_divergentes": 0,
         "por_regiao": 1,
+        "ritmos_errados": 0,
+        "agora": 2,
     },
 }
 
@@ -247,6 +249,7 @@ def test_gold_certa_passa(banco, checar):
         (validacoes.checar_q14, {"elegiveis": 0}),
         (validacoes.checar_q14, {"posicoes_erradas": 1}),
         (validacoes.checar_q17, {"regioes_divergentes": 1}),
+        (validacoes.checar_q17, {"ritmos_errados": 1}),
         (validacoes.checar_q17, {"recomendadas": 4}),
         (validacoes.checar_q17, {"lojas": None, "recomendadas": 0}),
         (validacoes.checar_q17, {"inelegiveis": 1}),

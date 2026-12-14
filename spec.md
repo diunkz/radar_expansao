@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Versão** | v1.4 — 13/12/2026 (Top 5 recomendado por região imediata, D-20) · v1.3 (renda das famílias, aviso de PIB atípico e região do cliente: D-17 a D-19) · v1.2 (v1.1 + penalidade de diluição na nota, D-15; base de negócio e subagente de revisão; ambientes dev/oficial e migrations versionadas, D-16) |
+| **Versão** | v1.5 — 13/12/2026 (ritmo de abertura conforme o semáforo, D-21) · v1.4 (Top 5 recomendado por região imediata, D-20) · v1.3 (renda das famílias, aviso de PIB atípico e região do cliente: D-17 a D-19) · v1.2 (v1.1 + penalidade de diluição na nota, D-15; base de negócio e subagente de revisão; ambientes dev/oficial e migrations versionadas, D-16) |
 | **Relacionados** | `prd.md` (o quê e por quê) · `agents.md` (regras para a IA) · `docs/REFERENCIA_APIS.md` (códigos e pegadinhas testados) · `docs/negocio/` (princípios de negócio PN-01 a PN-14, Datacast) |
 | **Regra de ouro** | Mudou tabela, coluna, regra ou endpoint? **Atualize este arquivo no mesmo commit.** |
 
@@ -316,7 +316,7 @@ create table if not exists gold.ranking_expansao (               -- P1, P2, P6, 
   pib_per_capita_reais    numeric,
   densidade_hab_km2       numeric,
   alerta_diluicao         boolean,
-  versao_metodologia      text not null,     -- ex.: 'v1.4'
+  versao_metodologia      text not null,     -- ex.: 'v1.5'
   calculado_em            timestamptz not null default now(),
   renda_mensal_por_pessoa_reais numeric,     -- V005
   pib_atipico                   boolean,     -- V005: só aviso, não muda a nota (PRD §5.3.1)
@@ -327,7 +327,7 @@ create table if not exists gold.ranking_expansao (               -- P1, P2, P6, 
 
 create table if not exists gold.metodologia_ranking (            -- P7, P9 e página "Como calculamos"
   perfil           text not null check (perfil in ('proximidade','pesos_iguais','premium')),
-  item_id          text not null,             -- crescimento, envelhecimento, renda, densidade, escala, filtro_populacao, filtro_capital, filtro_regiao_cliente, filtro_dados, penalidade_diluicao, aviso_pib_atipico, recomendacao_lojas, recomendacao_por_regiao
+  item_id          text not null,             -- crescimento, envelhecimento, renda, densidade, escala, filtro_populacao, filtro_capital, filtro_regiao_cliente, filtro_dados, penalidade_diluicao, aviso_pib_atipico, recomendacao_lojas, recomendacao_por_regiao, ritmo_neutro, ritmo_cautela
   item_tipo        text not null check (item_tipo in ('criterio','filtro','ajuste','aviso','recomendacao')),   -- 'aviso' na V005, 'recomendacao' na V006
   descricao        text not null,
   indicador_fonte  text,                      -- ex.: 'IBGE 6579 var 9324 + IBGE 4714 var 93'
@@ -367,7 +367,8 @@ create table if not exists gold.momento_expansao (               -- P13
   pontuacao         smallint not null,        -- verde +1, amarelo 0, vermelho -1 (de -4 a +4)
   leitura_geral     text not null check (leitura_geral   in ('Favorável','Neutro','Cautela')),
   texto_explicativo text not null,            -- frase pronta para o app, com os números
-  calculado_em      timestamptz not null default now()
+  calculado_em      timestamptz not null default now(),
+  lojas_recomendadas_agora smallint           -- V007: máximo de lojas para abrir agora (PRD §5.6); em Cautela, 1 ou nenhuma
 );
 ```
 
@@ -479,7 +480,7 @@ Executa em **uma transação**: `truncate` + `insert` de 4 tabelas gold (volume 
 9. **Top 5 recomendado (D-20)**, depois das posições prontas: `row_number()` dentro de cada `regiao_imediata_id`, por `posicao_nacional` (e `municipio_id`, se empatar); ficam as que estão até o limite do item `recomendacao_por_regiao` (hoje 1); numeradas de novo por `posicao_nacional`, as primeiras `recomendacao_lojas` (hoje 5) recebem `posicao_recomendada`. Notas e posições não mudam.
 
 ### 6.3 `gold.metodologia_ranking`
-Carga fixa (seed) com os critérios, pesos, filtros, o ajuste `penalidade_diluicao` (`item_tipo = 'ajuste'`, `fator = 0.10`, `principio = 'PN-02'`) e as justificativas do `prd.md` §5, **uma linha por (perfil, item)** para os perfis `proximidade` (oficial), `pesos_iguais` e `premium` (tabela do `prd.md` §5.5). Filtros e penalidade repetidos nos três perfis. Cada linha leva o `principio` de negócio de origem (PN-xx). `versao = 'v1.4'`. O item `filtro_regiao_cliente` guarda a região em `valor_texto`, e o `aviso_pib_atipico` (`item_tipo = 'aviso'`), o limite em `valor_max`. Os itens `recomendacao_lojas` e `recomendacao_por_regiao` (`item_tipo = 'recomendacao'`) guardam 5 e 1 em `valor_max`. Mudou peso ou fator no PRD → muda aqui → muda `versao`.
+Carga fixa (seed) com os critérios, pesos, filtros, o ajuste `penalidade_diluicao` (`item_tipo = 'ajuste'`, `fator = 0.10`, `principio = 'PN-02'`) e as justificativas do `prd.md` §5, **uma linha por (perfil, item)** para os perfis `proximidade` (oficial), `pesos_iguais` e `premium` (tabela do `prd.md` §5.5). Filtros e penalidade repetidos nos três perfis. Cada linha leva o `principio` de negócio de origem (PN-xx). `versao = 'v1.5'`. O item `filtro_regiao_cliente` guarda a região em `valor_texto`, e o `aviso_pib_atipico` (`item_tipo = 'aviso'`), o limite em `valor_max`. Os itens `recomendacao_lojas` e `recomendacao_por_regiao` (`item_tipo = 'recomendacao'`) guardam 5 e 1 em `valor_max`; `ritmo_neutro` (2) e `ritmo_cautela` (0 a 1), as lojas para abrir agora. Mudou peso ou fator no PRD → muda aqui → muda `versao`.
 
 ### 6.4 `gold.contexto_macro`
 | Coluna | Regra |
@@ -498,8 +499,9 @@ Uma linha para o **último mês completo com Selic, câmbio, IPCA e IPCA farma**
 - `sinal_inflacao` compara `ipca_12m` com o teto (4,5%) e com o `ipca_12m` de **3 meses antes** para saber se acelera ou desacelera.
 - `sinal_margem` usa `spread_farma_vs_geral_pp` (≥ 0 verde; de −2 a 0 amarelo; abaixo de −2 vermelho, como no PRD).
 - `pontuacao` = soma (verde +1, amarelo 0, vermelho −1); `leitura_geral`: ≥ +2 Favorável, ≤ −2 Cautela, senão Neutro.
+- `lojas_recomendadas_agora` (D-21): Favorável → item `recomendacao_lojas` (5); Neutro → `ritmo_neutro` (2); Cautela → `ritmo_cautela` (1, o máximo). Quais lojas: `posicao_recomendada <= lojas_recomendadas_agora`. A função para se um item faltar ou se a leitura pior mandar abrir mais que a melhor.
 
-`texto_explicativo` (exemplo de formato; os números do exemplo são ilustrativos, o texto real usa os da gold): *"Selic em 13,75% (−1,25 p.p. em 12 meses): crédito mais barato, mas ainda caro — o payback de uma loja nova fica mais longo. IPCA 12m em 4,82%, acima do teto de 4,5%. Remédio subiu 3,34% em 12 meses, 1,48 p.p. abaixo da inflação geral: custos sobem mais rápido que o preço. Dólar +X% em 12 meses. Leitura: Neutro — abrir as melhores praças e reavaliar."* Na leitura **Cautela**, o texto diz explicitamente que a recomendação pode ser **segurar o caixa**.
+`texto_explicativo` (exemplo de formato; os números do exemplo são ilustrativos, o texto real usa os da gold): *"Selic em 13,75% (−1,25 p.p. em 12 meses): crédito mais barato, mas ainda caro — o payback de uma loja nova fica mais longo. IPCA 12m em 4,82%, acima do teto de 4,5%. Remédio subiu 3,34% em 12 meses, 1,48 p.p. abaixo da inflação geral: custos sobem mais rápido que o preço. Dólar +X% em 12 meses. Leitura: Neutro — abrir agora 2 lojas, na ordem da lista recomendada, e reavaliar no 2º semestre."* Na leitura **Cautela**, o texto diz explicitamente **segurar o caixa**: no máximo 1 loja, ou nenhuma.
 
 ---
 
@@ -540,7 +542,7 @@ Depois de gravar na bronze: `select * from silver.fn_carregar_silver();` e `sele
 | P10 Selic | contexto_macro | selic_meta_fim_mes, selic_var_12m_pp | Cenário |
 | P11 Inflação geral e farma | contexto_macro | ipca_12m, ipca_farma_12m, spread_farma_vs_geral_pp | Cenário |
 | P12 Dólar | contexto_macro | cambio_medio_mes, cambio_var_12m_pct | Cenário |
-| P13 Expandir agora? | momento_expansao | sinal_*, pontuacao, leitura_geral, texto_explicativo | Cenário (semáforo) |
+| P13 Expandir agora? | momento_expansao | sinal_*, pontuacao, leitura_geral, lojas_recomendadas_agora, texto_explicativo | Cenário (semáforo) |
 
 ---
 
@@ -572,7 +574,7 @@ where g.municipio_id = 3509502;   -- Campinas-SP (troque à vontade)
 | Q2 | Linhas de `populacao_estimada` no ano mais recente | ≥ 5.570 |
 | Q3 | Linhas de `pib_mil_reais` no ano mais recente | ≥ 5.569 |
 | Q4 | Elegíveis com os 5 critérios preenchidos | ≥ 99%; nenhuma capital nem município da região do cliente entre elas |
-| Q5 | Soma dos pesos das linhas `criterio` em `metodologia_ranking`, **por perfil** | = 1,00 nos 3 perfis, com os **5 critérios** presentes; 1 linha `penalidade_diluicao` por perfil com `fator` entre 0 e 0,5; 1 linha `filtro_populacao` por perfil com mínimo < máximo; 1 linha `aviso_pib_atipico` com limite; os 2 itens `recomendacao_*` com valor ≥ 1; região do `filtro_regiao_cliente` com ≥ 39 municípios na silver (a lista do IBGE veio inteira) |
+| Q5 | Soma dos pesos das linhas `criterio` em `metodologia_ranking`, **por perfil** | = 1,00 nos 3 perfis, com os **5 critérios** presentes; 1 linha `penalidade_diluicao` por perfil com `fator` entre 0 e 0,5; 1 linha `filtro_populacao` por perfil com mínimo < máximo; 1 linha `aviso_pib_atipico` com limite; os 4 itens de recomendação (`recomendacao_*` e `ritmo_*`) com valor ≥ 1; região do `filtro_regiao_cliente` com ≥ 39 municípios na silver (a lista do IBGE veio inteira) |
 | Q6 | `pct_pop_60_mais` | entre 0 e 100; sem nulos entre elegíveis; média do Brasil a até 1 p.p. de 15,8% (60+ no Censo 2022: 32,1 de 203,1 milhões). Renda média do Brasil, ponderada pela população, a até 1% de R$ 1.638: pega a troca pela mediana (R$ 1.046) ou por um só sexo |
 | Q7 | `nota_final` | entre 0 e 100; sem nulos entre elegíveis |
 | Q8 | Duplicados nas PKs da silver | 0 |
@@ -584,7 +586,7 @@ where g.municipio_id = 3509502;   -- Campinas-SP (troque à vontade)
 | Q14 | Notas, alerta e penalidade | `nota_base` = soma de peso × nota; quem tem valor maior não tem nota menor; `alerta_diluicao` = população crescendo mais que o PIB real; `nota_final = round(nota_base * fator_penalidade, 1)` em 100% dos elegíveis; `fator_penalidade = 0,90` ⇔ `alerta_diluicao = true`; `pib_atipico` com a mediana do estado refeita; `versao_metodologia` igual à da metodologia em vigor; `posicao_nacional` e `posicao_uf` refeitas a partir da `nota_final`. Refeito por outro caminho, não só relido |
 | Q15 | Alcance do alerta (informativo, não bloqueia) | imprimir % de elegíveis com alerta, quantos do Top 10 a penalidade troca. (O peso do agro no PIB não é medido: a bronze só tem o PIB total.) Se o alerta pegar menos de 5% ou mais de 60% dos elegíveis, ou trocar > 3 do Top 10, **revisar com o squad** (PRD §5.3) |
 | Q16 | Municípios por ano em `populacao_estimada` e `pib_mil_reais`, em **todos** os anos | ≥ 5.570 linhas e ≥ 5.550 com valor por ano, sem ano faltando no meio (fora 2007, 2010, 2022 e 2023 da população, que o IBGE não publicou). Pega ano perdido ou pela metade, que Q2 e Q3 só veem no mais recente. E os 4 indicadores do Censo (população, 60+, área e renda) com ≥ 5.570 valores: sem eles, um estado sumiria do ranking |
-| Q17 | Top 5 recomendado | tantas cidades quantas em `recomendacao_lojas`, todas elegíveis e na ordem do ranking; nenhuma região imediata acima do limite; toda cidade pulada tem, na lista, uma melhor da mesma região; região da gold igual à da silver |
+| Q17 | Top 5 recomendado e ritmo | tantas cidades quantas em `recomendacao_lojas`, todas elegíveis e na ordem do ranking; nenhuma região imediata acima do limite; toda cidade pulada tem, na lista, uma melhor da mesma região; região da gold igual à da silver; `lojas_recomendadas_agora` e o texto iguais ao item da metodologia para a leitura |
 
 ---
 
@@ -617,7 +619,7 @@ where g.municipio_id = 3509502;   -- Campinas-SP (troque à vontade)
 
 | Página | Conteúdo | Pergunta |
 |---|---|---|
-| **Ranking** (início) | Cabeçalho com o semáforo do momento (leitura geral + 1 frase; em **Cautela**, dizer que a lista vale como prioridade para quando o momento virar); cartões: nº de elegíveis, #1 nacional, região com mais cidades no Top 50; filtros **Região**, **UF**, **faixa populacional**; tabela com posição, município, UF, nota final, as 5 notas (barras de progresso) e ⚠️ **−10%** quando houver **alerta de diluição**; gráfico de barras Top 10; **cartões do Top 5 recomendado** (`posicao_recomendada`) com a frase "por quê" automática (regra abaixo); cidade pulada leva *"mesma região de X, que já está na recomendação"* (cruzar por `regiao_imediata_id`, nunca pelo nome: Valença e Itabaiana são duas regiões cada) | P1, P2, P3, P4, P6, P8 |
+| **Ranking** (início) | Cabeçalho com o semáforo do momento (leitura geral + 1 frase; em **Cautela**, dizer que a lista vale como prioridade para quando o momento virar); cartões: nº de elegíveis, #1 nacional, região com mais cidades no Top 50; filtros **Região**, **UF**, **faixa populacional**; tabela com posição, município, UF, nota final, as 5 notas (barras de progresso) e ⚠️ **−10%** quando houver **alerta de diluição**; gráfico de barras Top 10; **cartões do Top 5 recomendado** (`posicao_recomendada`), com destaque "abrir agora" nas primeiras `lojas_recomendadas_agora`, e a frase "por quê" automática (regra abaixo); cidade pulada leva *"mesma região de X, que já está na recomendação"* (cruzar por `regiao_imediata_id`, nunca pelo nome: Valença e Itabaiana são duas regiões cada) | P1, P2, P3, P4, P6, P8 |
 | **Município** | Seleção de município; cartões população, densidade, renda das famílias, PIB, PIB per capita (e comparação com a média da UF), crescimento da população × crescimento real do PIB, % 60+; notas por critério × peso; posição nacional e na UF; motivo se inelegível | P5, P7, P8 |
 | **Simulador de pesos** | Botões com os perfis Proximidade (oficial), Pesos iguais e Premium (lidos de `gold.metodologia_ranking`) + sliders livres + chave **"Aplicar penalidade de diluição"** (ligada por padrão, fator lido da metodologia); recalcula a nota **no app** a partir das 5 notas da gold (soma ponderada, pesos normalizados para 100%, × fator quando há alerta e a chave está ligada) e mostra quantas cidades entram/saem do Top 10 em relação ao oficial. O Top 5 recomendado é refeito com a mesma regra do §6.2, item 9 (`regiao_imediata_id` está na gold) | P8, P9 |
 | **Cenário econômico** | Semáforo com os 4 sinais e o texto; linhas: Selic (fim do mês), dólar (média do mês), IPCA 12m geral × farma (com o spread) | P10–P13 |
@@ -770,3 +772,4 @@ streamlit run src/app/app.py
 | D-18 | Aviso `pib_atipico` (PIB per capita > 3× a mediana da UF) na tela, **sem mudar a nota** | Desconto na nota; trocar o PIB do alerta por outro dado | O alerta de diluição depende do PIB e fica cego nessas cidades. Não há outro dado anual por município nas duas APIs |
 | D-19 | Municípios da região do cliente fora (`regiao_atual_do_cliente`), com a lista da API de localidades e o nome da região em `gold.metodologia_ranking.valor_texto` | Lista fixa de 39 códigos no SQL | Rastreável até a bronze; para outro cliente, troca-se só o nome. Região inexistente para a carga, em vez de não excluir ninguém |
 | D-20 | **Top 5 recomendado = no máximo 1 cidade por região imediata do IBGE**, em `posicao_recomendada`; nota e posição não mudam | Desconto na nota da vizinha; limite por estado; distância em km; tabela separada | Decisão do squad (13/12). Evita duas lojas disputando o mesmo cliente: Balneário Camboriú, Itajaí e Itapema são da mesma região. A nota mede a cidade, e vizinha melhor não a piora. Distância exigiria coordenadas, fora das duas APIs. Coluna no ranking em vez de tabela: uma fonte só |
+| D-21 | **Ritmo de abertura** em `momento_expansao.lojas_recomendadas_agora`: Favorável 5, Neutro 2, Cautela no máximo 1 | Só o texto da leitura; mudar a lista conforme o semáforo | Decisão do squad (13/12). O diretor precisa de um número, não só de "abrir as melhores". A lista não muda, porque macro não diferencia cidades (D-08) |

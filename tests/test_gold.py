@@ -66,7 +66,7 @@ def test_pesos_filtros_e_penalidade_vem_da_metodologia():
     """Todo item que a gold procura existe no seed, e nenhum peso ou filtro aparece na função."""
     seed = next(m.sql for m in migrar.listar_migrations() if "insert into gold.metodologia_ranking" in m.sql)
     itens = set(re.findall(r"t\.item_id = '(\w+)'", GOLD))
-    assert len(itens) == 11
+    assert len(itens) == 13
     assert all(f"'{item}'" in seed for item in itens)
     ranking = GOLD[GOLD.index("etapa := 'ranking_expansao'") : GOLD.index("etapa := 'contexto_macro'")]
     assert not re.search(r"\b(0\.\d+|50000|500000)\b", ranking)
@@ -106,6 +106,22 @@ def test_recomendacao_nao_muda_a_nota_nem_a_posicao():
     notas = GOLD[GOLD.index("notas as (") : GOLD.index("por_regiao as (")]
     assert "partition by b.regiao_imediata" not in notas and "regiao_imediata_nome" not in notas
     assert "v_por_regiao" not in notas and "v_lojas" not in notas
+
+
+def test_ritmo_de_abertura_segue_a_leitura_e_o_prd():
+    """prd.md §5.6: Favorável 5, Neutro 2, Cautela no máximo 1. Os números ficam no seed."""
+    assert (
+        "case when p.pontuacao >= 2 then v_lojas when p.pontuacao <= -2 then v_cautela else v_neutro end"
+        in GOLD
+    )
+    assert "v_cautela <= v_neutro and v_neutro <= v_lojas) is not true" in GOLD[: GOLD.index("truncate ")]
+    seed = sql_de("R12__gold_seeds.sql")
+    for item, minimo, maximo in (
+        ("recomendacao_lojas", "null", "5"),
+        ("ritmo_neutro", "null", "2"),
+        ("ritmo_cautela", "0", "1"),
+    ):
+        assert re.search(rf"\('{item}', 'recomendacao', '[^']+', '[^']+', {minimo}, {maximo}, null,", seed)
 
 
 def test_recomendacao_incompleta_desfaz_a_carga():
