@@ -114,7 +114,7 @@ Municípios inelegíveis **continuam na tabela** com o primeiro motivo que valer
 **Por que renda das famílias, e não PIB per capita — ✅ decidido em 13/12 (T08).** O PIB mede o que a cidade produz, não o que o morador recebe. Petróleo, mineração, refinaria e centro de distribuição inflam o PIB sem passar pelo bolso de quem compra remédio. Exemplo: Maricá-RJ tem PIB de R$ 656 mil por pessoa ao ano (PIB de 2023), mas as famílias vivem com R$ 1.708 por pessoa ao mês, perto da média do Brasil, R$ 1.638 (Censo 2022). Com o PIB, ela era a 1ª do ranking. Outras saídas testadas:
 - **Limitar o PIB per capita no percentil 90:** quase não muda nada (Maricá em 2º). É o **plano B**, com o mesmo aviso da §5.3.1, se a tabela do Censo sair do ar ou não couber no prazo.
 - **PIB sem a indústria:** não resolve, porque parte do petróleo aparece como serviço, e o IBGE só publicou esse detalhe até 2021.
-- **Excluir cidades com PIB per capita acima de 3 vezes a mediana do estado:** corte arbitrário, que tiraria 43 cidades por um indicador só (PN-01).
+- **Excluir cidades com PIB per capita acima de 3 vezes a mediana do estado:** corte arbitrário, que tiraria 43 cidades por um indicador só (41 depois de excluir a Grande São Paulo) (PN-01).
 
 O PIB continua no projeto: no alerta de diluição (§5.3), no aviso de PIB atípico (§5.3.1) e na pergunta P5.
 
@@ -181,7 +181,7 @@ Limites **[DECIDIR]**. O teto de 4,5% corresponde à meta contínua de 3,0% com 
 - O número de lojas (5) e o limite por região (1) ficam em `gold.metodologia_ranking` (itens `recomendacao_lojas` e `recomendacao_por_regiao`).
 
 ### 5.8 Ranking ingênuo (contraexemplo da página "A história do Radar") — ✅ decidido em 13/12
-Metade **crescimento da população**, metade **PIB per capita**, entre as mesmas cidades elegíveis e sem penalidade. É como se escolhe quando se olha só "a cidade está crescendo e tem dinheiro". Serve para mostrar o que o Radar corrige; **não** recomenda cidade. Planejado na T19.
+Metade **nota de crescimento da população**, metade **nota de PIB per capita**, as duas de 0 a 100 pela posição entre as mesmas cidades elegíveis (§5.4), sem penalidade. É como se escolhe quando se olha só "a cidade está crescendo e tem dinheiro". Serve para mostrar o que muda quando entram renda das famílias, idosos, densidade, tamanho e o desconto por diluição; **não** recomenda cidade. Não temos dado de loja que prove o erro da outra lista, e a página não diz que prova. Planejado na T19.
 
 ## 6. Escopo
 

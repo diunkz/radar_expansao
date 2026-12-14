@@ -18,7 +18,7 @@
 | T09 | D4 | Incremental Python | §7 | T07 | Logo após o backfill: 0 chamadas de dados ao IBGE (só `/periodos`), nada duplicado | dados-sql | ⬜ |
 | T10 | D4 | Testes das regras críticas | §5.3, §6.2 | T07 | `pytest` cobre: parse de valores especiais, lote/fallback, percentil, penalidade (nota × 0,90 só com alerta), sinal de margem | dados-sql | ⬜ |
 | T11 | D2→D5 | n8n: credencial + gravação teste (D2) → workflow completo (D5) | §11 | T02 (D2), T09 (D5) | Print verde em `docs/img/n8n_execucao_ok.png`; JSON exportado sem segredos; workflow ativo | dados-sql | ⬜ |
-| T12 | D5 | Troca para o banco oficial | `AMBIENTES.md` §3 | T07, T09 | `migrar --alvo oficial --status` limpo; Q1–Q16 ✅ no oficial; n8n e app apontando para o oficial | dados-sql | ⬜ |
+| T12 | D5 | Troca para o banco oficial | `AMBIENTES.md` §3 | T07, T09 | `migrar --alvo oficial --status` limpo; Q1–Q17 ✅ no oficial; n8n e app apontando para o oficial | dados-sql | ⬜ |
 | T13 | D3 | App: esqueleto, tema e componentes com dados fictícios | §12, `DESIGN_APP.md` | — | `streamlit run` abre as 5 páginas com dados fictícios no formato da gold; tema aplicado; sem import de `src/ingestao`/`src/transformacao` | ux | ⬜ |
 | T14 | D5 | App: Ranking + Município ligados na gold | §12 | T07, T13 | Teste dos 30 s com alguém de fora; frase "por quê" segue o spec §12 | ux + negócio | ⬜ |
 | T15 | D6 | App: Simulador (3 perfis, sliders, com/sem penalidade) | §12, PRD §5.5 | T14 | Trocar Proximidade → Premium mostra entradas/saídas do Top 10 e o slope chart; chave da penalidade funciona | ux + negócio | ⬜ |
@@ -31,7 +31,7 @@
 ## Veredito da T08 (13/12, PRD v1.3)
 - **Negócio (`analista-negocio-farma`):** "faz sentido com ajustes de texto", já aplicados. **Dados (`revisor-dados-sql`):** ajustes pequenos, já aplicados; as checagens agora pegam renda trocada, lista de região incompleta, aviso errado e ranking de outra versão.
 - **Ranking sensível aos pesos:** com pesos iguais ficam 6 das 10, entre elas as 5 primeiras.
-- **[DECIDIR] Concentração:** 7 das 10 são de Santa Catarina, e Balneário Camboriú, Itajaí e Itapema são vizinhas. Haverá limite de lojas por estado ou entre cidades vizinhas? Se sim, entra antes no PRD.
+- **Concentração, decidida em 13/12 (PRD v1.4 §5.7):** 7 das 10 são de Santa Catarina, e Balneário Camboriú, Itajaí e Itapema são vizinhas. Sem limite na nota nem por estado; o **Top 5 recomendado** pega no máximo 1 cidade por região imediata. Já está na gold (`posicao_recomendada`) e na checagem Q17.
 - **Pendente:** rodar o pipeline completo desde as APIs. O Banco Central respondeu 502 e 503 durante a T07 e a T08.
 
 ## Atenção: achados das revisões da T06 e da T07 para as próximas tarefas
@@ -44,19 +44,19 @@
 
 ## Plano das tarefas novas (só planejado, nada implementado)
 ### T19 — Página "A história do Radar"
-- **Mensagem:** "Olhar só crescimento e PIB leva às cidades erradas." Mostra em três passos o que muda: renda das famílias no lugar do PIB, densidade e idosos, desconto por diluição.
-- **Ranking ingênuo [DECIDIR]:** metade crescimento da população, metade PIB per capita, entre as mesmas cidades elegíveis, sem penalidade. Alternativa: só crescimento, o caso contado no Datacast (C1). A página diz que é um contraexemplo, não o método de alguém.
+- **Mensagem:** "Olhar só crescimento e PIB leva a outra lista de cidades." Mostra em três passos o que muda: renda das famílias no lugar do PIB, densidade e idosos, desconto por diluição.
+- **Ranking ingênuo, decidido em 13/12 (PRD §5.8):** metade nota de crescimento da população, metade nota de PIB per capita, entre as mesmas cidades elegíveis, sem penalidade. A página diz que é um contraexemplo, não o método de alguém.
 - **Dados:** só `gold.ranking_expansao` e `gold.metodologia_ranking`. O app calcula a posição ingênua a partir de `cresc_pop_aa_pct` e `pib_per_capita_reais`; nenhuma tabela nova. Responde P7 e P8.
-- **Viabilidade, conferida no dev em 13/12 (só para planejar, não copiar para a tela):** o 1º do ingênuo é Araquari-SC, 294º no calibrado; o 2º é Canaã dos Carajás-PA, 316º, com renda de R$ 1.364 por pessoa ao mês. Só Itajaí-SC está nos dois Top 10. Na versão só com crescimento, o 1º é Barra Velha-SC, com alerta de diluição e 115º no calibrado.
-- **Tela:** slope chart ingênuo → calibrado (mesmo componente do Simulador, T15), três cartões de "o que mudou" com uma cidade de exemplo escolhida pela regra "maior queda", e a frase final com o Top 5 oficial.
+- **Viabilidade, conferida no dev em 13/12 (só para planejar, não copiar para a tela):** o 1º do ingênuo é Araquari-SC, 294º no calibrado; o 2º é Canaã dos Carajás-PA, 316º, com renda de R$ 1.364 por pessoa ao mês. Só Itajaí-SC está nos dois Top 10.
+- **Tela:** slope chart ingênuo → calibrado (mesmo componente do Simulador, T15), três cartões de "o que mudou" com uma cidade de exemplo escolhida pela regra "maior queda", e a frase final com o Top 5 recomendado.
 - **Arquivos:** `src/app/paginas/historia.py` e uma função pura para o ranking ingênuo, com testes: empate, município sem PIB, e nenhum nome de cidade no código.
 - **Antes de codar:** incluir a página no `spec.md` §12 e no `docs/DESIGN_APP.md` §3.
 - **Cuidados:** PN-01, PN-06, PN-12. Citação só de `docs/negocio/datacast_citacoes.md`.
 
 ### T20 — `src/pitch/gerar_pitch.py`
 - **Comando:** `python -m src.pitch.gerar_pitch --alvo dev|oficial --saida docs/pitch/radar_vitalis.pptx`. Só lê a gold; imprime o alvo no início. A versão final sai do `oficial`.
-- **Estrutura:** uma função por slide, na ordem do roteiro, mais `ler_gold()`, que junta Top 5, robustez, trocas pela penalidade, avisos e semáforo. O texto fixo fica no código, igual ao roteiro; os números vêm todos da gold.
-- **Slide 4:** Top 5 com nota e "por quê", estabilidade com pesos iguais, semáforo e a recomendação escolhida pela leitura (Favorável, Neutro ou Cautela). Gráficos nativos do PowerPoint, para o squad poder editar.
+- **Estrutura:** uma função por slide, na ordem do roteiro, mais `ler_gold()`, que junta o Top 5 recomendado (`posicao_recomendada`), robustez, trocas pela penalidade, avisos e semáforo. O texto fixo fica no código, igual ao roteiro; os números vêm todos da gold.
+- **Slide 4:** Top 5 recomendado com nota e "por quê", estabilidade com pesos iguais, semáforo e a recomendação escolhida pela leitura (Favorável, Neutro ou Cautela). Gráficos nativos do PowerPoint, para o squad poder editar.
 - **Itens que não vêm da gold:** print do n8n, print do app, link e QR. Se faltar o arquivo em `docs/img/`, o slide mostra "FALTA: …" e o comando avisa.
 - **Dependência nova:** `python-pptx` no `requirements.txt`, com a justificativa no commit; conferir antes a instalação no Python 3.14. A pasta `src/pitch/` entra na tabela do `agents.md` §5.
 - **Testes (sem banco):** 6 slides exatos; números do slide 4 iguais aos da gold falsa; as três leituras do semáforo mudam a recomendação; toda frase entre aspas está em `datacast_citacoes.md`; nenhum nome de cidade no código.

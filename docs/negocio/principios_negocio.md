@@ -40,6 +40,8 @@ description: Regras de raciocínio de negócio (com fonte) que toda decisão, te
 | Alerta de diluição só na tela ou também na nota? | **Os dois**: alerta na tela + desconto de 10% na nota final | PRD §5.3, spec D-15 |
 | Como medir o poder de compra? (T08) | **Renda das famílias** do Censo 2022 no lugar do PIB per capita, com aviso "PIB atípico". Plano B: PIB per capita limitado no percentil 90 | PRD §5.2 e §5.3.1, spec D-17 e D-18 |
 | Cidades da Grande São Paulo entram? (T08) | **Não**: a Vitalis já atua lá (`regiao_atual_do_cliente`) | PRD §5.1, spec D-19 |
+| Duas lojas em cidades vizinhas? (T08) | Sem limite na nota nem por estado; o **Top 5 recomendado** pega no máximo 1 cidade por região imediata do IBGE | PRD §5.7, spec D-20 |
+| Com o que comparar na página "A história do Radar"? (T19) | Ranking ingênuo: metade crescimento, metade PIB per capita | PRD §5.8 |
 
 ## 4. Glossário de negócio
 - **Farmácia de proximidade / popular:** loja de bairro, foco em genéricos e uso contínuo, preço baixo, muitos cupons por dia. "Popular" aqui é o modelo de loja, não o programa do governo "Farmácia Popular".
