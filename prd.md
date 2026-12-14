@@ -5,7 +5,7 @@
 | **Produto** | Radar de Expansão (Bússola Pública) |
 | **Cliente** | **Vitalis Farma** (cliente fictício) — rede de farmácias de proximidade |
 | **Vertical** | Varejo farmacêutico (medicamentos, genéricos, higiene e beleza) |
-| **Versão** | v1.5 — 13/12/2026 (v1.4 + ritmo de abertura conforme o semáforo) |
+| **Versão** | v1.6 — 13/12/2026 (v1.5 + quando o ritmo de abertura muda) |
 | **Responsáveis** | Squad `<nome do squad>` — `<nomes>` |
 | **Status** | Critérios, pesos e diluição **decididos** (13/12). Itens ainda marcados com **[DECIDIR]** precisam de confirmação antes do código |
 
@@ -21,6 +21,7 @@
 | **v1.3** | Revisão de negócio do ranking (T08): **Poder de compra** passa a usar a **renda das famílias** (Censo 2022) no lugar do PIB per capita (§5.2); aviso **"PIB atípico"** (§5.3.1); municípios da **Região Metropolitana de São Paulo** fora do ranking (§5.1). Pesos e penalidade não mudaram |
 | **v1.4** | **Top 5 recomendado** com no máximo 1 cidade por **região imediata** do IBGE (§5.7). Notas e posições do ranking não mudam. Na página "A história do Radar", o ranking ingênuo usa crescimento e PIB per capita (§5.8) |
 | **v1.5** | **Ritmo de abertura**: quantas lojas abrir agora em cada leitura do semáforo (§5.6): Favorável 5, Neutro 2, Cautela no máximo 1 |
+| **v1.6** | **Quando o ritmo muda** (§5.6): Cautela vale na hora; Favorável só libera as 5 lojas no 2º mês seguido |
 
 ---
 
@@ -177,6 +178,10 @@ O PIB continua no projeto: no alerta de diluição (§5.3), no aviso de PIB atí
 | 🟡 Neutro | **2** | Abrir as 2 primeiras da lista e reavaliar o semáforo no 2º semestre de 2027 |
 | 🔴 Cautela | **no máximo 1** (ou nenhuma) | Segurar o caixa. Se abrir, só a 1ª da lista |
 
+- **Quando o ritmo muda — ✅ decidido em 13/12:** se a leitura mudar antes do 2º semestre, não é preciso esperar a reavaliação.
+  - **Cautela vale na hora:** já no primeiro mês, segurar o caixa.
+  - **Favorável só vale após 2 meses seguidos:** no primeiro mês, o ritmo continua o do Neutro (2 lojas). Se o mês seguinte confirmar, passa a 5.
+  - **Por quê:** uma loja aberta cedo demais custa caro para desfazer; esperar um mês para confirmar custa pouco.
 - O semáforo é recalculado todo mês. A lista não muda por causa dele: macro não entra na nota (PN-07).
 - Os números ficam em `gold.metodologia_ranking` (itens `recomendacao_lojas`, `ritmo_neutro` e `ritmo_cautela`), e o resultado em `gold.momento_expansao.lojas_recomendadas_agora`. Em Cautela, o número gravado é o máximo (1), e o texto diz que pode ser nenhuma.
 
