@@ -253,6 +253,8 @@ def test_ferramenta_grep_liberada_fora_do_env():
         ('psql -c "truncate only bronze.api_respostas"', "append-only"),
         ('psql -c "drop table if exists bronze.api_respostas"', "append-only"),
         ('psql -c "drop schema bronze cascade"', "append-only"),
+        ('psql -c "update bronze.api_respostas set status_http = 200"', "append-only"),
+        ('psql -c "delete from bronze.log_execucao"', "append-only"),
     ],
 )
 def test_acao_destrutiva_bloqueada(ferramenta, comando, trecho_do_motivo):
@@ -273,6 +275,18 @@ def test_acao_destrutiva_bloqueada(ferramenta, comando, trecho_do_motivo):
         ("drop schema if exists silver, bronze cascade", True),
         ("set search_path to bronze; truncate api_respostas", True),
         ("set search_path to bronze; delete from api_respostas", True),
+        ("update bronze.api_respostas set status_http = 200", True),
+        ('UPDATE ONLY "bronze"."api_respostas" SET status_http = 200', True),
+        ("set search_path to bronze; update api_respostas set status_http = 200", True),
+        # O log aceita update, para fechar o lote (spec §4.1), e mais nada.
+        ("update bronze.log_execucao set status = 'sucesso', finalizado_em = now()", False),
+        ('UPDATE ONLY "bronze"."log_execucao"\n  SET status = 1', False),
+        ("set search_path to bronze; update log_execucao set status = 'erro'", False),
+        ("delete from bronze.log_execucao", True),
+        ("truncate bronze.log_execucao", True),
+        ("update bronze.log_execucao_antigo set status = 'erro'", True),
+        ("update bronze.log_execucao set status = 'erro'; update bronze.api_respostas set id = 1", True),
+        ("update bronze.log_execucao set status = 'erro'; delete from bronze.log_execucao", True),
         ("insert into bronze.api_respostas (fonte) values ('IBGE')", False),
         ("create table if not exists bronze.api_respostas (id bigint)", False),
         ("select count(*) from bronze.api_respostas", False),
@@ -286,16 +300,69 @@ def test_mcp_do_supabase_nao_destroi_a_bronze(ferramenta, query, bloqueia):
     assert ("append-only" in (resultado or "")) is bloqueia
 
 
-def test_settings_passa_o_mcp_do_supabase_pelo_proteger():
+def no_workflow(**parametros) -> list[dict]:
+    """As duas formas de mandar um nó pelo MCP do n8n: o código inteiro ou uma lista de mudanças."""
+    return [
+        {"code": f"const no = node({{ config: {{ parameters: {json.dumps(parametros)} }} }});"},
+        {"workflowId": "1", "operations": [{"type": "addNode", "node": {"parameters": parametros}}]},
+    ]
+
+
+@pytest.mark.parametrize(
+    ("sql", "bloqueia"),
+    [
+        ("delete from bronze.api_respostas", True),
+        ("update bronze.api_respostas set fonte = 'X'", True),
+        ("select 1;\ntruncate\n  bronze.api_respostas", True),
+        ('drop table "bronze"."log_execucao"', True),
+        ("update bronze.log_execucao set status = 'sucesso' where lote_id = $1::uuid", False),
+        ("insert into bronze.api_respostas (fonte) values ($1) on conflict do nothing", False),
+        ("select * from gold.fn_carregar_gold()", False),
+    ],
+)
+def test_mcp_do_n8n_nao_destroi_a_bronze(sql, bloqueia):
+    for entrada in no_workflow(operation="executeQuery", query=sql):
+        resultado = motivo("mcp__n8n-mcp__update_workflow", **entrada)
+        assert ("append-only" in (resultado or "")) is bloqueia
+
+
+@pytest.mark.parametrize(
+    ("operacao", "schema", "bloqueia"),
+    [
+        ("deleteTable", "bronze", True),
+        ("update", "bronze", True),
+        ("upsert", "bronze", True),
+        ("insert", "bronze", False),
+        ("select", "bronze", False),
+        ("deleteTable", "silver", False),
+    ],
+)
+def test_no_postgres_do_n8n_sem_sql_tambem_e_conferido(operacao, schema, bloqueia):
+    """O nó Postgres apaga e altera sem SQL: basta escolher a operação e a tabela."""
+    for entrada in no_workflow(operation=operacao, schema={"value": schema}, table={"value": "x"}):
+        resultado = motivo("mcp__n8n-mcp__create_workflow_from_code", **entrada)
+        assert ("append-only" in (resultado or "")) is bloqueia
+
+
+@pytest.mark.parametrize(
+    "ferramenta",
+    [
+        "mcp__claude_ai_Supabase__execute_sql",
+        "mcp__claude_ai_Supabase__apply_migration",
+        "mcp__n8n-mcp__create_workflow_from_code",
+        "mcp__n8n-mcp__update_workflow",
+        "mcp__n8n-mcp__execute_workflow",
+    ],
+)
+def test_settings_passa_os_mcps_pelo_proteger(ferramenta):
     ganchos = json.loads((RAIZ / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
-    for ferramenta in ("execute_sql", "apply_migration"):
-        comandos = [
-            gancho["command"]
-            for grupo in ganchos["PreToolUse"]
-            if re.fullmatch(grupo["matcher"], f"mcp__claude_ai_Supabase__{ferramenta}")
-            for gancho in grupo["hooks"]
-        ]
-        assert len(comandos) == 1 and comandos[0].endswith("proteger.py")
+    comandos = [
+        gancho["command"]
+        for grupo in ganchos["PreToolUse"]
+        if re.fullmatch(grupo["matcher"], ferramenta)
+        for gancho in grupo["hooks"]
+    ]
+    assert len(comandos) == 1 and comandos[0].endswith("proteger.py")
 
 
 def test_remove_item_recursivo_bloqueado():

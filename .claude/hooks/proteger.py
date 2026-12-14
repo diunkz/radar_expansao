@@ -46,19 +46,27 @@ MOTIVO_FORCA = "git push --force é proibido (agents.md §4)."
 MOTIVO_MAIN = "Não faça push direto na main: abra um PR (agents.md §7)."
 MOTIVO_RM = "rm -rf bloqueado pelo hook do projeto."
 MOTIVO_REMOVE_ITEM = "Remove-Item -Recurse -Force bloqueado pelo hook do projeto."
-MOTIVO_BRONZE = "A bronze é append-only: nada de delete/update/truncate/drop (agents.md §4)."
+MOTIVO_BRONZE = (
+    "A bronze é append-only: nada de delete/update/truncate/drop (agents.md §4). "
+    "A única exceção é o update em bronze.log_execucao, escrito em SQL, para fechar o lote."
+)
 
-# Vale para o terminal (psql) e para o SQL enviado pelo MCP do Supabase.
+# Vale para o terminal (psql) e para o SQL enviado pelos MCPs do Supabase e do n8n.
 ASPAS = r"[\"'`\\]*"
 OUTROS_DA_LISTA = r"(?:[\w.\"'`\\]+\s*,\s*)*"  # truncate silver.x, bronze.y
 TABELA_DA_BRONZE = rf"{ASPAS}(?:bronze{ASPAS}\.|(?:api_respostas|log_execucao)\b)"
+TABELA_DO_LOG = rf"{ASPAS}(?:bronze{ASPAS}\.{ASPAS})?log_execucao\b"  # aceita update (spec §4.1)
 ESCRITA_NA_BRONZE = re.compile(
-    rf"\b(?:delete\s+from|update)\s+(?:only\s+)?{TABELA_DA_BRONZE}"
+    rf"\bdelete\s+from\s+(?:only\s+)?{TABELA_DA_BRONZE}"
+    rf"|\bupdate\s+(?:only\s+)?(?!{TABELA_DO_LOG}){TABELA_DA_BRONZE}"
     r"|\b(?:truncate(?:\s+table)?|drop\s+table(?:\s+if\s+exists)?)\s+(?:only\s+)?"
     rf"{OUTROS_DA_LISTA}{TABELA_DA_BRONZE}"
     rf"|\bdrop\s+schema\s+(?:if\s+exists\s+)?{OUTROS_DA_LISTA}{ASPAS}bronze\b",
     re.IGNORECASE,
 )
+# O nó Postgres do n8n também apaga e altera sem SQL, pela operação escolhida na tela.
+OPERACAO_DO_N8N = re.compile(r"\boperation\W{1,12}(?:deleteTable|update|upsert)\b")
+CITA_BRONZE = re.compile(r"\b(?:bronze|api_respostas|log_execucao)\b", re.IGNORECASE)
 REMOVE_ITEM = re.compile(
     r"\b(?:Remove-Item|rm|ri|del|erase|rd|rmdir)\b(?=.*\s-r\w*)(?=.*\s-fo\w*)", re.IGNORECASE | re.DOTALL
 )
@@ -391,6 +399,14 @@ def motivo_no_comando(comando: str, cwd: Path, powershell: bool) -> str | None:
     return None
 
 
+def destroi_a_bronze_pelo_n8n(entrada: dict) -> bool:
+    """Confere a entrada inteira: o SQL pode estar no código do workflow ou numa lista de mudanças."""
+    texto = re.sub(r"\\+[nrt]", " ", json.dumps(entrada, ensure_ascii=False))  # \n escrito vira espaço
+    if ESCRITA_NA_BRONZE.search(texto):
+        return True
+    return bool(OPERACAO_DO_N8N.search(texto) and CITA_BRONZE.search(texto))
+
+
 def motivo_do_bloqueio(evento: dict) -> str | None:
     """Devolve por que a ação não pode acontecer, ou None se pode."""
     ferramenta = evento.get("tool_name", "")
@@ -409,6 +425,8 @@ def motivo_do_bloqueio(evento: dict) -> str | None:
         if glob and not glob.startswith("!") and pega_segredo(glob) and alcanca_segredo(caminho or ".", cwd):
             return MOTIVO_BUSCA
     if ferramenta.startswith("mcp__") and ESCRITA_NA_BRONZE.search(entrada.get("query") or ""):
+        return MOTIVO_BRONZE
+    if ferramenta.startswith("mcp__n8n") and destroi_a_bronze_pelo_n8n(entrada):
         return MOTIVO_BRONZE
     if ferramenta in ("Bash", "PowerShell"):
         return motivo_no_comando(entrada.get("command", ""), cwd, ferramenta == "PowerShell")
