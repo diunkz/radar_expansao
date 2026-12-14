@@ -14,7 +14,7 @@
 | T05 | D3 | Cliente BCB + backfill completo | §3.2, §3 | T03 | Backfill sem erro; contagem por fonte/agregado/série; rodar de novo não duplica | dados-sql | ✅ `2986e8e` |
 | T06 | D3 | Silver: views + `fn_carregar_silver` | §4.2, §5 | T05 | Q1, Q2, Q3, Q8, Q10 ✅; 3 municípios de exemplo com todos os indicadores | dados-sql | ✅ `542596d` |
 | T07 | D4 | Gold: indicadores, ranking (penalidade), macro, momento | §4.3, §6 | T06 | Q1–Q16 ✅; Top 10 com `nota_base`, alerta e `nota_final`; robustez e efeito da penalidade impressos | dados-sql | ✅ `d19a5f6` |
-| T08 | D4 | Revisão de negócio do ranking (Prompt 6b) | PRD §5 | T07 | Veredito do subagente registrado; squad decide e, se mudar peso/fator, PRD → spec → seed (nova `versao`) | negócio | ⬜ |
+| T08 | D4 | Revisão de negócio do ranking (Prompt 6b) | PRD §5 | T07 | Veredito do subagente registrado; squad decide e, se mudar peso/fator, PRD → spec → seed (nova `versao`) | negócio | ✅ `d84ed03` |
 | T09 | D4 | Incremental Python | §7 | T07 | Logo após o backfill: 0 chamadas de dados ao IBGE (só `/periodos`), nada duplicado | dados-sql | ⬜ |
 | T10 | D4 | Testes das regras críticas | §5.3, §6.2 | T07 | `pytest` cobre: parse de valores especiais, lote/fallback, percentil, penalidade (nota × 0,90 só com alerta), sinal de margem | dados-sql | ⬜ |
 | T11 | D2→D5 | n8n: credencial + gravação teste (D2) → workflow completo (D5) | §11 | T02 (D2), T09 (D5) | Print verde em `docs/img/n8n_execucao_ok.png`; JSON exportado sem segredos; workflow ativo | dados-sql | ⬜ |
@@ -24,7 +24,15 @@
 | T15 | D6 | App: Simulador (3 perfis, sliders, com/sem penalidade) | §12, PRD §5.5 | T14 | Trocar Proximidade → Premium mostra entradas/saídas do Top 10 e o slope chart; chave da penalidade funciona | ux + negócio | ⬜ |
 | T16 | D6 | App: Cenário econômico + Como calculamos | §12, PRD §5.6 | T14 | Semáforo com 4 sinais e texto; em Cautela diz "segurar o caixa"; metodologia lida da gold | ux + negócio | ⬜ |
 | T17 | D6 | Deploy no Streamlit Cloud | §12 | T12, T16 | Link público abre em < 5 s (cache), lendo o oficial | ux | ⬜ |
-| T18 | D7 | README, prints e pitch | README, `docs/PITCH_6_SLIDES.md` | T17 | `/checar-aderencia` sem ❌; citações conferidas e ouvidas | negócio + ux | ⬜ |
+| T19 | D6 | App: página "A história do Radar" (ranking ingênuo × calibrado), gerada da gold | §12 (escrever antes), PRD §5 | T14 | Detalhes abaixo. Os dois Top 10 saem da gold, sem cidade nem número fixo no código; quem é de fora explica em 30 s por que o topo mudou | ux + negócio | ⬜ |
+| T20 | D7 | `src/pitch/gerar_pitch.py`: 6 slides `.pptx` a partir da gold | `docs/PITCH_6_SLIDES.md` | T12, T19 | Detalhes abaixo. Um comando gera os 6 slides; todo número do slide 4 bate com a gold do oficial | negócio + ux | ⬜ |
+| T18 | D7 | README, prints e pitch | README, `docs/PITCH_6_SLIDES.md` | T17, T20 | `/checar-aderencia` sem ❌; citações conferidas e ouvidas | negócio + ux | ⬜ |
+
+## Veredito da T08 (13/12, PRD v1.3)
+- **Negócio (`analista-negocio-farma`):** "faz sentido com ajustes de texto", já aplicados. **Dados (`revisor-dados-sql`):** ajustes pequenos, já aplicados; as checagens agora pegam renda trocada, lista de região incompleta, aviso errado e ranking de outra versão.
+- **Ranking sensível aos pesos:** com pesos iguais ficam 6 das 10, entre elas as 5 primeiras.
+- **[DECIDIR] Concentração:** 7 das 10 são de Santa Catarina, e Balneário Camboriú, Itajaí e Itapema são vizinhas. Haverá limite de lojas por estado ou entre cidades vizinhas? Se sim, entra antes no PRD.
+- **Pendente:** rodar o pipeline completo desde as APIs. O Banco Central respondeu 502 e 503 durante a T07 e a T08.
 
 ## Atenção: achados das revisões da T06 e da T07 para as próximas tarefas
 - **T09 e T11 — ano pela metade:** a marca d'água é `max(ano)`. Se um período novo entrar sem algumas UFs, o incremental acha que já tem o ano e nunca completa. Sugestão: só contar ano completo. Muda o spec §7.
@@ -34,12 +42,34 @@
 - **T10 e T15 — arredondamento:** usar `Decimal` e arredondar o meio para cima, como o banco (spec §6.2).
 - **T09 — município novo:** localidades só vêm no backfill. Buscar de novo quando houver ano novo.
 
+## Plano das tarefas novas (só planejado, nada implementado)
+### T19 — Página "A história do Radar"
+- **Mensagem:** "Olhar só crescimento e PIB leva às cidades erradas." Mostra em três passos o que muda: renda das famílias no lugar do PIB, densidade e idosos, desconto por diluição.
+- **Ranking ingênuo [DECIDIR]:** metade crescimento da população, metade PIB per capita, entre as mesmas cidades elegíveis, sem penalidade. Alternativa: só crescimento, o caso contado no Datacast (C1). A página diz que é um contraexemplo, não o método de alguém.
+- **Dados:** só `gold.ranking_expansao` e `gold.metodologia_ranking`. O app calcula a posição ingênua a partir de `cresc_pop_aa_pct` e `pib_per_capita_reais`; nenhuma tabela nova. Responde P7 e P8.
+- **Viabilidade, conferida no dev em 13/12 (só para planejar, não copiar para a tela):** o 1º do ingênuo é Araquari-SC, 294º no calibrado; o 2º é Canaã dos Carajás-PA, 316º, com renda de R$ 1.364 por pessoa ao mês. Só Itajaí-SC está nos dois Top 10. Na versão só com crescimento, o 1º é Barra Velha-SC, com alerta de diluição e 115º no calibrado.
+- **Tela:** slope chart ingênuo → calibrado (mesmo componente do Simulador, T15), três cartões de "o que mudou" com uma cidade de exemplo escolhida pela regra "maior queda", e a frase final com o Top 5 oficial.
+- **Arquivos:** `src/app/paginas/historia.py` e uma função pura para o ranking ingênuo, com testes: empate, município sem PIB, e nenhum nome de cidade no código.
+- **Antes de codar:** incluir a página no `spec.md` §12 e no `docs/DESIGN_APP.md` §3.
+- **Cuidados:** PN-01, PN-06, PN-12. Citação só de `docs/negocio/datacast_citacoes.md`.
+
+### T20 — `src/pitch/gerar_pitch.py`
+- **Comando:** `python -m src.pitch.gerar_pitch --alvo dev|oficial --saida docs/pitch/radar_vitalis.pptx`. Só lê a gold; imprime o alvo no início. A versão final sai do `oficial`.
+- **Estrutura:** uma função por slide, na ordem do roteiro, mais `ler_gold()`, que junta Top 5, robustez, trocas pela penalidade, avisos e semáforo. O texto fixo fica no código, igual ao roteiro; os números vêm todos da gold.
+- **Slide 4:** Top 5 com nota e "por quê", estabilidade com pesos iguais, semáforo e a recomendação escolhida pela leitura (Favorável, Neutro ou Cautela). Gráficos nativos do PowerPoint, para o squad poder editar.
+- **Itens que não vêm da gold:** print do n8n, print do app, link e QR. Se faltar o arquivo em `docs/img/`, o slide mostra "FALTA: …" e o comando avisa.
+- **Dependência nova:** `python-pptx` no `requirements.txt`, com a justificativa no commit; conferir antes a instalação no Python 3.14. A pasta `src/pitch/` entra na tabela do `agents.md` §5.
+- **Testes (sem banco):** 6 slides exatos; números do slide 4 iguais aos da gold falsa; as três leituras do semáforo mudam a recomendação; toda frase entre aspas está em `datacast_citacoes.md`; nenhum nome de cidade no código.
+- **Cuidados:** 1 mensagem e 1 visual por slide, rodapé com fonte e data, visual do `docs/DESIGN_APP.md`. Gerar de novo sobrescreve edição manual: ajustes finos ficam para depois da última geração.
+
 ## Grafo de dependências
 ```
 T01 → T02 → T03 → T05 → T06 → T07 → T08
                                  ├→ T09 → T11(D5) → T12 → T17 → T18
                                  ├→ T10
 T02 → T11(D2)                    └→ T14 → T15, T16 → T17
+                                          └→ T19 ─┐
+T12 ─────────────────────────────────────────────┴→ T20 → T18
 T13 (independente, dados fictícios) → T14
 T04 (independente, só consulta as APIs) ✅
 ```
