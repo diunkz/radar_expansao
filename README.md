@@ -34,7 +34,7 @@ A Vitalis é uma **farmácia de proximidade** (genéricos, uso contínuo, muitos
 | Densidade (hab./km²) | 15% | IBGE 4714 (área) + 6579 |
 | Escala (população) | 15% | IBGE 6579 |
 
-Cada critério vira nota de 0 a 100 pela posição entre as cidades elegíveis; a nota base é a média ponderada. **Cidade onde a população cresce mais rápido que a economia (PIB real) recebe ⚠️ e perde 10% da nota** (diluição de renda). Onde o PIB por habitante é muito maior que o da cidade típica do estado (sinal de petróleo, mineração ou porto), o app mostra ℹ️ **PIB atípico**: o alerta é menos confiável ali. Selic, câmbio, IPCA e **margem farma** (IPCA de produtos farmacêuticos × IPCA geral) formam o semáforo "acelerar ou segurar o caixa". O **Top 5 recomendado** desce o ranking e pega no máximo 1 cidade por região imediata do IBGE, sem mudar a nota de ninguém. No app (pendente), um **simulador** vai comparar o perfil oficial com pesos iguais e com uma farmácia premium.
+Cada critério vira nota de 0 a 100 pela posição entre as cidades elegíveis; a nota base é a média ponderada. **Cidade onde a população cresce mais rápido que a economia (PIB real) recebe ⚠️ e perde 10% da nota** (diluição de renda). Onde o PIB por habitante é muito maior que o da cidade típica do estado (sinal de petróleo, mineração ou porto), o app mostra ℹ️ **PIB atípico**: o alerta é menos confiável ali. Selic, câmbio, IPCA e **margem farma** (IPCA de produtos farmacêuticos × IPCA geral) formam o semáforo "acelerar ou segurar o caixa". O semáforo também define quantas lojas abrir agora. O **Top 5 recomendado** desce o ranking e pega no máximo 1 cidade por região imediata do IBGE, sem mudar a nota de ninguém. No app (pendente), um **simulador** vai comparar o perfil oficial com pesos iguais e com uma farmácia premium.
 
 O raciocínio de negócio (a partir do Datacast do desafio) está em [`docs/negocio/`](docs/negocio/).
 
@@ -42,11 +42,19 @@ O raciocínio de negócio (a partir do Datacast do desafio) está em [`docs/nego
 > Números da camada gold no banco de testes (`dev`), em 13/12/2026. População: estimativa de 2026. PIB: 2023. Idade e renda: Censo 2022. Semáforo: novembro de 2026. Serão conferidos de novo no banco oficial (T12).
 
 ### O que recomendamos
-**Momento: Neutro. Abrir as melhores praças e reavaliar.** Os juros caíram, mas a inflação passou do teto da meta, e os preços em geral (nosso sinal de custo) sobem mais que o preço do remédio.
+**Momento: Neutro. Abrir agora 2 lojas, Balneário Camboriú-SC e Volta Redonda-RJ, e reavaliar no 2º semestre de 2027.** Os juros caíram, mas a inflação passou do teto da meta, e os preços em geral (nosso sinal de custo) sobem mais que o preço do remédio.
+
+O semáforo diz **quantas** lojas abrir agora, e a lista diz **quais**:
+
+| Leitura | Lojas para abrir agora |
+|---|---|
+| 🟢 Favorável | As 5 do plano, contando as já abertas |
+| 🟡 **Neutro (hoje)** | **2, e reavaliar no 2º semestre de 2027** |
+| 🔴 Cautela | No máximo 1 (a 1ª da lista), ou nenhuma: segurar o caixa |
 
 **Top 5 recomendado para 2027**, com no máximo 1 cidade por região imediata do IBGE, para reduzir o risco de duas lojas disputarem o mesmo cliente:
 
-| Loja | Cidade | Nota | Posição no ranking | Cresce por ano | Por quê |
+| Ordem | Cidade | Nota | Posição no ranking | Cresce por ano | Por quê |
 |---|---|---|---|---|---|
 | 1ª | **Balneário Camboriú-SC** | 90,6 | 1º | 2,7% | Famílias com R$ 3.584 por pessoa ao mês (nota 99,8) e 3.418 hab./km² (nota 98,7) |
 | 2ª | **Volta Redonda-RJ** | 83,4 | 2º | 1,7% | 21,2% da população com 60 anos ou mais (nota 97,0) e 1.538 hab./km² (nota 94,7) |
@@ -88,7 +96,7 @@ Itajaí-SC (4º) e Itapema-SC (6º) foram puladas porque são da mesma região i
 | **P10** | A Selic subiu ou caiu em 12 meses? | Caiu de 15,00% para 13,75% ao ano (−1,25 p.p.). Financiar ficou um pouco mais barato, mas o juro ainda é alto | ✅ |
 | **P11** | A inflação acelera? O custo sobe mais que o preço do remédio? | A geral acelera: de 4,22% em agosto para 4,82% em novembro, em 12 meses, acima do teto da meta (4,5%). A dos remédios desacelera: de 4,26% para 3,34%. Sim, pelo nosso sinal de custo (a inflação geral), o custo sobe 1,48 p.p. a mais que o preço do remédio | ✅ |
 | **P12** | O dólar subiu em 12 meses? | Sim, 6,1%: média de R$ 5,66 em novembro de 2026, contra R$ 5,34 um ano antes. A alta veio em um mês: em outubro, o dólar ainda estava 4,8% abaixo do ano anterior | ✅ |
-| **P13** | Expandir agora ou segurar o caixa? | **Neutro** (soma 0): juros 🟢, inflação 🔴, câmbio 🟡, margem 🟡. Abrir as melhores praças e reavaliar. Se a inflação voltar a 4,5% ou menos e os outros sinais não mudarem, a leitura passa a Favorável | ✅ |
+| **P13** | Expandir agora ou segurar o caixa? | **Neutro** (soma 0): juros 🟢, inflação 🔴, câmbio 🟡, margem 🟡. Abrir agora as 2 primeiras da lista e reavaliar no 2º semestre de 2027. Se a inflação voltar a 4,5% ou menos e os outros sinais não mudarem, a leitura passa a Favorável, e o ritmo, às 5 lojas do plano, contando as já abertas | ✅ |
 
 ## 5. Arquitetura
 ```
