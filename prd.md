@@ -5,7 +5,7 @@
 | **Produto** | Radar de Expansão (Bússola Pública) |
 | **Cliente** | **Vitalis Farma** (cliente fictício) — rede de farmácias de proximidade |
 | **Vertical** | Varejo farmacêutico (medicamentos, genéricos, higiene e beleza) |
-| **Versão** | v1.3 — 13/12/2026 (v1.2 + renda das famílias no lugar do PIB per capita e Grande São Paulo fora do ranking) |
+| **Versão** | v1.4 — 13/12/2026 (v1.3 + Top 5 recomendado com no máximo 1 cidade por região imediata) |
 | **Responsáveis** | Squad `<nome do squad>` — `<nomes>` |
 | **Status** | Critérios, pesos e diluição **decididos** (13/12). Itens ainda marcados com **[DECIDIR]** precisam de confirmação antes do código |
 
@@ -19,6 +19,7 @@
 | v1.1 | Datacast: densidade, alerta de diluição, 4º sinal (margem farma), perfis de peso e simulador |
 | **v1.2** | Squad decidiu: posicionamento **proximidade**; densidade **15%**; diluição **alerta + desconto de 10% na nota** (§5.3); citações do Datacast conferidas |
 | **v1.3** | Revisão de negócio do ranking (T08): **Poder de compra** passa a usar a **renda das famílias** (Censo 2022) no lugar do PIB per capita (§5.2); aviso **"PIB atípico"** (§5.3.1); municípios da **Região Metropolitana de São Paulo** fora do ranking (§5.1). Pesos e penalidade não mudaram |
+| **v1.4** | **Top 5 recomendado** com no máximo 1 cidade por **região imediata** do IBGE (§5.7). Notas e posições do ranking não mudam. Na página "A história do Radar", o ranking ingênuo usa crescimento e PIB per capita (§5.8) |
 
 ---
 
@@ -74,7 +75,7 @@ Cada pergunta aponta para a tabela gold que a responde (rastreio no `spec.md` §
 
 | ID | Pergunta | Tabela gold | Tela do app |
 |---|---|---|---|
-| **P1** | **Se a Vitalis abrir 5 lojas em 2027, quais municípios são os melhores candidatos?** (Top 5 nacional e por estado) | `ranking_expansao` | Ranking |
+| **P1** | **Se a Vitalis abrir 5 lojas em 2027, quais municípios são os melhores candidatos?** (Top 5 recomendado, §5.7, e posição por estado) | `ranking_expansao` | Ranking |
 | P2 | Quais os 10 municípios elegíveis de maior potencial num estado ou região? (ex.: "Top 10 de SP") | `ranking_expansao` | Ranking (filtros) |
 | P3 | Quais cidades médias **mais cresceram** em população entre o Censo 2022 e a estimativa mais recente? | `indicadores_municipio` | Ranking / Município |
 | P4 | Quais cidades médias têm a **maior proporção de idosos (60+)**? | `indicadores_municipio` | Ranking / Município |
@@ -171,6 +172,17 @@ A leitura **Cautela** é uma recomendação válida, não um erro do modelo. O D
 
 Limites **[DECIDIR]**. O teto de 4,5% corresponde à meta contínua de 3,0% com tolerância de 1,5 p.p. do CMN — **conferir se segue vigente** antes da entrega. O texto do app sempre mostra também o **nível** da Selic (cair para 13,75% ainda é juro alto) e lembra o custo de oportunidade: com juro alto, o payback da loja se alonga e um título público pode render mais.
 
+### 5.7 Top 5 recomendado — ✅ decidido em 13/12: **no máximo 1 cidade por região imediata**
+- **Regra:** descer o ranking nacional, da 1ª posição em diante, e ficar com a primeira cidade de cada **região imediata** do IBGE, até completar 5.
+- **O que não muda:** nota, posição e Top 10. Não há limite por estado. A cidade que fica fora da recomendação continua no ranking, com a posição dela.
+- **Por quê:** região imediata é o grupo de cidades em que as pessoas se deslocam para compras, trabalho e saúde. Duas lojas no mesmo grupo podem disputar o mesmo cliente. Nesta revisão, Balneário Camboriú, Itajaí e Itapema, todas no Top 10, são da mesma região imediata.
+- **Por que não descontar na nota:** a nota mede o potencial da cidade. Ter uma vizinha melhor não torna a cidade pior.
+- **No app:** os cartões mostram o Top 5 recomendado; a tabela mostra o ranking completo. Cidade pulada leva a explicação *"mesma região de Balneário Camboriú, que já está na recomendação"*.
+- O número de lojas (5) e o limite por região (1) ficam em `gold.metodologia_ranking` (itens `recomendacao_lojas` e `recomendacao_por_regiao`).
+
+### 5.8 Ranking ingênuo (contraexemplo da página "A história do Radar") — ✅ decidido em 13/12
+Metade **crescimento da população**, metade **PIB per capita**, entre as mesmas cidades elegíveis e sem penalidade. É como se escolhe quando se olha só "a cidade está crescendo e tem dinheiro". Serve para mostrar o que o Radar corrige; **não** recomenda cidade. Planejado na T19.
+
 ## 6. Escopo
 
 ### Dentro
@@ -196,7 +208,7 @@ Limites **[DECIDIR]**. O teto de 4,5% corresponde à meta contínua de 3,0% com 
 ## 7. Como saber que deu certo
 
 **Negócio**
-- [ ] O app mostra o **Top 5 recomendado** com a nota de cada critério, o alerta de diluição (e o desconto aplicado) e uma frase de "por quê" para cada cidade.
+- [ ] O app mostra o **Top 5 recomendado** (§5.7) com a nota de cada critério, o alerta de diluição (e o desconto aplicado) e uma frase de "por quê" para cada cidade.
 - [ ] **Teste dos 30 segundos**: alguém de fora do squad abre o link e diz quais 3 cidades priorizar e por quê.
 - [ ] O semáforo responde "acelerar ou segurar o caixa" com os números que o sustentam.
 - [ ] Ranking **estável** no teste de robustez (§5.5) ou sensibilidade explicada; efeito da penalidade de diluição no Top 10 conhecido (§5.3).
@@ -219,7 +231,7 @@ Limites **[DECIDIR]**. O teto de 4,5% corresponde à meta contínua de 3,0% com 
 |---|---|
 | Renda do Censo é de 2022 e é média: esconde desigualdade e não mostra mudança recente | Percentil (interessa a posição, não o valor), peso moderado (20%) e data do dado na tela |
 | PIB puxado por petróleo, mineração ou porto esconde a diluição | Aviso "PIB atípico" (§5.3.1) |
-| Topo do ranking concentrado num estado (na revisão de 13/12, Santa Catarina) | O ranking é lista de prioridade, não a carteira das 5 lojas; filtro por estado no app; cidades vizinhas podem disputar o mesmo cliente |
+| Topo do ranking concentrado num estado (na revisão de 13/12, Santa Catarina) | O Top 5 recomendado pega no máximo 1 cidade por região imediata (§5.7); filtro por estado no app. Não há limite por estado: o squad decidiu em 13/12 |
 | Densidade municipal subestima cidades com grande área rural | Peso moderado (15%) e limitação explicada |
 | Crescimento do PIB inclui variação de preço de commodities (cidades do agro) | Deflacionado pelo IPCA; penalidade moderada (10%) e calibrável; conferir no D4 se cidades do agro dominam os alertas |
 | Penalidade de diluição tira do topo uma cidade boa por ruído do indicador | Desconto fixo e pequeno; teste com/sem penalidade; regra de revisão se trocar > 3 cidades do Top 10 |
@@ -232,6 +244,8 @@ Limites **[DECIDIR]**. O teto de 4,5% corresponde à meta contínua de 3,0% com 
 ## 9. Glossário rápido
 - **Cidade média**: 50 mil a 500 mil habitantes, não capital.
 - **Renda das famílias**: renda mensal do domicílio dividida por quem mora nele, em média (Censo 2022).
+- **Região imediata**: grupo de cidades próximas, definido pelo IBGE, em que as pessoas se deslocam para compras, trabalho e saúde. São 510 no país.
+- **Top 5 recomendado**: as 5 primeiras do ranking com no máximo 1 cidade por região imediata.
 - **PIB atípico**: PIB per capita acima de 3 vezes a mediana do estado; aviso de que o PIB diz pouco sobre o bolso do morador.
 - **CAGR**: crescimento anual composto — quanto cresceu, em média, por ano.
 - **Percentil**: posição relativa (0 = último, 100 = primeiro) entre os elegíveis.
