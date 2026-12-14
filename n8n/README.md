@@ -42,3 +42,20 @@ No n8n, crie uma credencial do tipo **Postgres** com o nome exato **Supabase Rad
 Salve e confira se o teste de conexão passou. Sem o certificado, a conexão é recusada: o Supabase assina com uma autoridade própria. Não ligue **Ignore SSL Issues** para contornar isso, porque o n8n deixaria de conferir com quem está falando.
 
 Host, usuário e senha nunca vão para o Git, nem em print.
+
+## 3. Testar a gravação na bronze
+
+O workflow `teste_gravacao_bronze.json` faz uma chamada ao IBGE (a inflação geral e a dos remédios de novembro de 2026) e grava a resposta na bronze.
+
+1. No n8n, crie um workflow vazio e escolha **Import from File** no menu. Se ele já estiver na sua lista, pule este passo.
+2. Em cada nó Postgres (são quatro), escolha a credencial **Supabase Radar**.
+3. Clique em **Execute workflow** duas vezes e veja a saída do nó **Gravar na bronze**:
+
+| Execução | `linhas_novas` |
+|---|---|
+| 1ª, num banco que ainda não tem essa resposta | 1 |
+| 2ª em diante | 0 |
+
+Cada execução abre e fecha um lote em `bronze.log_execucao`. Se a API falhar ou responder algo que não seja uma lista com dados, nada entra na bronze: o lote fecha como `erro`, com o motivo, e a execução fica vermelha.
+
+Use só no **dev**: a linha gravada não pode ser apagada.

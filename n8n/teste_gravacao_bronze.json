@@ -1,0 +1,264 @@
+{
+  "name": "teste_gravacao_bronze",
+  "nodes": [
+    {
+      "id": "c65910d9-1892-4ce5-9489-a86f74355cce",
+      "name": "Início",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        192
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "bf663b3e-1f1d-42c5-8be1-67d252d92f89",
+      "name": "Abrir lote",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        224,
+        192
+      ],
+      "parameters": {
+        "resource": "database",
+        "operation": "executeQuery",
+        "query": "insert into bronze.log_execucao (lote_id, origem) values (gen_random_uuid(), 'n8n') returning lote_id;",
+        "options": {}
+      }
+    },
+    {
+      "id": "e0686a7d-e828-4cc7-8a38-dcab6131bd31",
+      "name": "Montar chamada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        192
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Teste: IPCA geral e de remédios de um único mês. Mesmos nomes e mesma URL legível do cliente Python (spec §4.1).\nconst parametros = {\n  agregado: '7060',\n  variavel: '63|2265',\n  periodo: '202611',\n  localidades: 'N1[all]',\n  classificacao: '315[7169,7662]',\n};\nconst endpoint = '/api/v3/agregados/' + parametros.agregado + '/periodos/' + parametros.periodo + '/variaveis/' + parametros.variavel;\nconst url = 'https://servicodados.ibge.gov.br' + endpoint\n  + '?localidades=' + parametros.localidades + '&classificacao=' + parametros.classificacao;\nreturn [{ json: { fonte: 'IBGE', endpoint, parametros, url } }];"
+      }
+    },
+    {
+      "id": "9e8c9c3c-be08-4c02-a7be-11e8fae57d7b",
+      "name": "Chamar API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        672,
+        192
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.url }}",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "9e70b389-ad55-4a29-ab27-44e3b452c0cd",
+      "name": "Conferir resposta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Só lista JSON com dados entra na bronze: um objeto de erro travaria a silver e não poderia ser apagado (spec §4.1).\nconst payload = $input.first().json.data;\nlet conteudo;\ntry {\n  conteudo = JSON.parse(payload);\n} catch (erro) {\n  throw new Error('A resposta não é um JSON válido: ' + String(payload).slice(0, 200));\n}\nif (!Array.isArray(conteudo) || conteudo.length === 0) {\n  throw new Error('A API não tem dados para este pedido: ' + String(payload).slice(0, 200));\n}\n// O texto segue como veio, sem passar pelo JSON.parse.\nreturn [{ json: { ...$('Montar chamada').first().json, payload } }];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "3eb3c4c3-b9ea-4c5b-a4fd-b641182a5eea",
+      "name": "Gravar na bronze",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1120,
+        48
+      ],
+      "parameters": {
+        "resource": "database",
+        "operation": "executeQuery",
+        "query": "with nova as (\n  insert into bronze.api_respostas (fonte, endpoint, parametros, url, status_http, payload, lote_id)\n  values ($1, $2, $3::jsonb, $4, 200, $5::jsonb, $6::uuid)\n  on conflict (url, payload_hash) do nothing\n  returning id\n)\nselect count(*)::int as linhas_novas from nova;",
+        "options": {
+          "queryReplacement": "={{ [$json.fonte, $json.endpoint, JSON.stringify($json.parametros), $json.url, $json.payload, $('Abrir lote').first().json.lote_id] }}"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "92915598-21c8-4a7f-bf2d-8f8f9674b8e6",
+      "name": "Fechar lote",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "resource": "database",
+        "operation": "executeQuery",
+        "query": "update bronze.log_execucao\nset finalizado_em = now(), status = 'sucesso', qtd_chamadas = 1, qtd_respostas_novas = $1::int\nwhere lote_id = $2::uuid\nreturning lote_id, status, qtd_respostas_novas;",
+        "options": {
+          "queryReplacement": "={{ [$json.linhas_novas, $('Abrir lote').first().json.lote_id] }}"
+        }
+      }
+    },
+    {
+      "id": "9109d3fb-9133-4d83-b6ac-6c71537df6c3",
+      "name": "Fechar lote com erro",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1344,
+        240
+      ],
+      "parameters": {
+        "resource": "database",
+        "operation": "executeQuery",
+        "query": "update bronze.log_execucao\nset finalizado_em = now(), status = 'erro', qtd_chamadas = 1, mensagem = left($1::text, 500)\nwhere lote_id = $2::uuid\nreturning lote_id, status, mensagem;",
+        "options": {
+          "queryReplacement": "={{ [String($json.error?.message ?? $json.error ?? 'Falha sem mensagem'), $('Abrir lote').first().json.lote_id] }}"
+        }
+      }
+    },
+    {
+      "id": "1d8facb7-5310-4070-9c94-9bb7151eb8c4",
+      "name": "Parar com erro",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1568,
+        240
+      ],
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "={{ $json.mensagem }}"
+      }
+    }
+  ],
+  "connections": {
+    "Início": {
+      "main": [
+        [
+          {
+            "node": "Abrir lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Abrir lote": {
+      "main": [
+        [
+          {
+            "node": "Montar chamada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar chamada": {
+      "main": [
+        [
+          {
+            "node": "Chamar API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chamar API": {
+      "main": [
+        [
+          {
+            "node": "Conferir resposta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fechar lote com erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conferir resposta": {
+      "main": [
+        [
+          {
+            "node": "Gravar na bronze",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fechar lote com erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar na bronze": {
+      "main": [
+        [
+          {
+            "node": "Fechar lote",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fechar lote com erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fechar lote com erro": {
+      "main": [
+        [
+          {
+            "node": "Parar com erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "America/Sao_Paulo",
+    "executionTimeout": 300,
+    "executionOrder": "v1"
+  }
+}

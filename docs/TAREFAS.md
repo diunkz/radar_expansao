@@ -17,7 +17,7 @@
 | T08 | D4 | Revisão de negócio do ranking (Prompt 6b) | PRD §5 | T07 | Veredito do subagente registrado; squad decide e, se mudar peso/fator, PRD → spec → seed (nova `versao`) | negócio | ✅ `d84ed03` |
 | T09 | D4 | Incremental Python | §7 | T07 | Logo após o backfill: 0 chamadas de dados ao IBGE (só `/periodos`), nada duplicado | dados-sql | ⬜ |
 | T10 | D4 | Testes das regras críticas | §5.3, §6.2 | T07 | `pytest` cobre: parse de valores especiais, lote/fallback, percentil, penalidade (nota × 0,90 só com alerta), sinal de margem | dados-sql | ⬜ |
-| T11 | D2→D5 | n8n: credencial + gravação teste (D2) → workflow completo (D5) | §11 | T02 (D2), T09 (D5) | Print verde em `docs/img/n8n_execucao_ok.png`; JSON exportado sem segredos; workflow ativo | dados-sql | ⬜ |
+| T11 | D2→D5 | n8n: credencial + gravação teste (D2) → workflow completo (D5) | §11 | T02 (D2), T09 (D5) | Print verde em `docs/img/n8n_execucao_ok.png`; JSON exportado sem segredos; workflow ativo | dados-sql | 🟨 parte 1: workflow de teste criado; falta a credencial no n8n e as 2 execuções no dev |
 | T12 | D5 | Troca para o banco oficial | `AMBIENTES.md` §3 | T07, T09 | `migrar --alvo oficial --status` limpo; Q1–Q17 ✅ no oficial; n8n e app apontando para o oficial | dados-sql | ⬜ |
 | T13 | D3 | App: esqueleto, tema e componentes com dados fictícios | §12, `DESIGN_APP.md` | — | `streamlit run` abre as 5 páginas com dados fictícios no formato da gold; tema aplicado; sem import de `src/ingestao`/`src/transformacao` | ux | ⬜ |
 | T14 | D5 | App: Ranking + Município ligados na gold | §12 | T07, T13 | Teste dos 30 s com alguém de fora; frase "por quê" segue o spec §12 | ux + negócio | ⬜ |
