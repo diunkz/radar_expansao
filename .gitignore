@@ -1,0 +1,42 @@
+# Variáveis de ambiente e segredos (CRÍTICO)
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Ambientes virtuais
+.venv/
+venv/
+env/
+ENV/
+
+# Jupyter Notebooks (caso use na Etapa 2 de exploração)
+.ipynb_checkpoints/
+
+# Logs e arquivos temporários / dados locais
+*.log
+logs/
+tmp/
+*.csv
+*.parquet
+*.sqlite3
+
+# IDEs e Editores
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Sistema Operacional
+.DS_Store
+Thumbs.db
+desktop.ini
