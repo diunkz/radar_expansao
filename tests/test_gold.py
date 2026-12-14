@@ -124,6 +124,12 @@ def test_ritmo_de_abertura_segue_a_leitura_e_o_prd():
         assert re.search(rf"\('{item}', 'recomendacao', '[^']+', '[^']+', {minimo}, {maximo}, null,", seed)
 
 
+def test_todo_ritmo_conta_as_lojas_ja_abertas():
+    """prd.md §5.6: o número é o total do plano. Sem dizer isso, "2 lojas" se lê como "mais 2"."""
+    frases = GOLD[GOLD.index("|| '. Leitura: '") :]
+    assert frases.count("contando as já abertas") == 4  # 1º mês Favorável, Favorável, Cautela e Neutro
+
+
 def test_mes_anterior_e_o_do_calendario():
     """Se faltar dado no mês anterior, ele não vira "o último mês com dado": fica vazio e não confirma."""
     assert "left join leituras a on a.ano_mes = (l.ano_mes - interval '1 month')::date" in GOLD

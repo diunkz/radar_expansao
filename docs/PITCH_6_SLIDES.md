@@ -41,8 +41,8 @@
   - **Semáforo** com os números (Selic e variação em 12 meses, IPCA 12m geral × farma, dólar em 12 meses) e a leitura.
   - **Recomendação** conforme a leitura (número de `momento_expansao.lojas_recomendadas_agora`, PRD §5.6):
     - Favorável (2 meses seguidos; no primeiro, vale o ritmo do Neutro) → "abrir as 5 do plano, contando as já abertas, começando pelas primeiras da lista";
-    - Neutro → "abrir as 2 primeiras da lista recomendada e reavaliar o semáforo no 2º semestre de 2027";
-    - Cautela → "**segurar o caixa**: no máximo 1 loja, ou nenhuma, e usar a lista como fila de prioridade quando o momento virar" (o Datacast defende essa leitura: C20).
+    - Neutro → "ter 2 lojas no total, contando as já abertas: as 2 primeiras da lista recomendada; reavaliar o semáforo no 2º semestre de 2027";
+    - Cautela → "**segurar o caixa**: no máximo 1 loja no total, contando as já abertas, ou nenhuma, e usar a lista como fila de prioridade quando o momento virar" (o Datacast defende essa leitura: C20).
 - **Visual:** print da tela Ranking (tabela com barras e ⚠️) — números **reais** da gold.
 
 ## Slide 5 — Como a IA foi usada na construção

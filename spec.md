@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Versão** | v1.6 — 13/12/2026 (Favorável só libera as 5 lojas no 2º mês seguido, D-22) · v1.5 (ritmo de abertura conforme o semáforo, D-21) · v1.4 (Top 5 recomendado por região imediata, D-20) · v1.3 (renda das famílias, aviso de PIB atípico e região do cliente: D-17 a D-19) · v1.2 (v1.1 + penalidade de diluição na nota, D-15; base de negócio e subagente de revisão; ambientes dev/oficial e migrations versionadas, D-16) |
+| **Versão** | v1.7 — 13/12/2026 (ritmo = total do plano 2027, D-23) · v1.6 (Favorável só libera as 5 lojas no 2º mês seguido, D-22) · v1.5 (ritmo de abertura conforme o semáforo, D-21) · v1.4 (Top 5 recomendado por região imediata, D-20) · v1.3 (renda das famílias, aviso de PIB atípico e região do cliente: D-17 a D-19) · v1.2 (v1.1 + penalidade de diluição na nota, D-15; base de negócio e subagente de revisão; ambientes dev/oficial e migrations versionadas, D-16) |
 | **Relacionados** | `prd.md` (o quê e por quê) · `agents.md` (regras para a IA) · `docs/REFERENCIA_APIS.md` (códigos e pegadinhas testados) · `docs/negocio/` (princípios de negócio PN-01 a PN-14, Datacast) |
 | **Regra de ouro** | Mudou tabela, coluna, regra ou endpoint? **Atualize este arquivo no mesmo commit.** |
 
@@ -368,7 +368,7 @@ create table if not exists gold.momento_expansao (               -- P13
   leitura_geral     text not null check (leitura_geral   in ('Favorável','Neutro','Cautela')),
   texto_explicativo text not null,            -- frase pronta para o app, com os números
   calculado_em      timestamptz not null default now(),
-  lojas_recomendadas_agora smallint,          -- V007: máximo de lojas para abrir agora (PRD §5.6); em Cautela, 1 ou nenhuma
+  lojas_recomendadas_agora smallint,          -- V007: total de lojas do plano 2027, com as já abertas (PRD §5.6); em Cautela, 1 ou nenhuma
   leitura_mes_anterior text check (leitura_mes_anterior in ('Favorável','Neutro','Cautela'))  -- V008: nula se faltar dado naquele mês
 );
 ```
@@ -503,7 +503,7 @@ Uma linha para o **último mês completo com Selic, câmbio, IPCA e IPCA farma**
 - `leitura_mes_anterior` (D-22): a leitura do mês logo antes, pelo calendário, refeita com os dados de hoje. Se faltar dado naquele mês, fica nula e conta como "não confirmou".
 - `lojas_recomendadas_agora` (D-21 e D-22): Favorável **nos dois meses** → item `recomendacao_lojas` (5); Favorável só no mês atual → `ritmo_neutro` (2), e o texto diz que falta confirmar; Neutro → `ritmo_neutro` (2); Cautela → `ritmo_cautela` (1, o máximo). Quais lojas: `posicao_recomendada <= lojas_recomendadas_agora`. A função para se um item faltar ou se a leitura pior mandar abrir mais que a melhor.
 
-`texto_explicativo` (exemplo de formato; os números do exemplo são ilustrativos, o texto real usa os da gold): *"Selic em 13,75% (−1,25 p.p. em 12 meses): crédito mais barato, mas ainda caro — o payback de uma loja nova fica mais longo. IPCA 12m em 4,82%, acima do teto de 4,5%. Remédio subiu 3,34% em 12 meses, 1,48 p.p. abaixo da inflação geral: custos sobem mais rápido que o preço. Dólar +X% em 12 meses. Leitura: Neutro — abrir agora 2 lojas, na ordem da lista recomendada, e reavaliar no 2º semestre."* Na leitura **Cautela**, o texto diz explicitamente **segurar o caixa**: no máximo 1 loja, ou nenhuma.
+`texto_explicativo` (exemplo de formato; os números do exemplo são ilustrativos, o texto real usa os da gold): *"Selic em 13,75% (−1,25 p.p. em 12 meses): crédito mais barato, mas ainda caro — o payback de uma loja nova fica mais longo. IPCA 12m em 4,82%, acima do teto de 4,5%. Remédio subiu 3,34% em 12 meses, 1,48 p.p. abaixo da inflação geral: custos sobem mais rápido que o preço. Dólar +X% em 12 meses. Leitura: Neutro — ter 2 lojas no total do plano, contando as já abertas: as primeiras da lista recomendada. Reavaliar no 2º semestre."* Na leitura **Cautela**, o texto diz explicitamente **segurar o caixa**: no máximo 1 loja no total, ou nenhuma. Nas três leituras, o texto diz que o número conta as lojas já abertas (D-23).
 
 ---
 
@@ -609,7 +609,7 @@ where g.municipio_id = 3509502;   -- Campinas-SP (troque à vontade)
 | 11 | **Postgres** – fechar lote | `update bronze.log_execucao set finalizado_em = now(), status = 'sucesso', qtd_chamadas = ..., qtd_respostas_novas = ... where lote_id = ...;` |
 | 12 | **Error Trigger** (workflow de erro) | Marca o lote como `erro` com a mensagem (e opcionalmente avisa por e-mail/Telegram) |
 
-- Credencial: **uma única** credencial Postgres chamada **"Supabase Radar"**, apontando para o **pooler** do alvo da vez (host copiado do painel, porta 5432, usuário `postgres.<project_ref>`, SSL ligado). Trocar dev → oficial = editar os campos dessa credencial; os nós não mudam (`docs/AMBIENTES.md` §3).
+- Credencial: **uma única** credencial Postgres chamada **"Supabase Radar"**, apontando para o **pooler** do alvo da vez (host copiado do painel, porta 5432, usuário `postgres.<project_ref>`, SSL ligado). No dev, o teste rodou com **Ignore SSL Issues**; no oficial, só com o certificado (CA) do Supabase (`n8n/README.md` §2). Trocar dev → oficial = editar os campos dessa credencial; os nós não mudam (`docs/AMBIENTES.md` §3).
 - Exportar como `n8n/radar_expansao_semanal.json` (o export **não leva senhas**, só a referência da credencial) e salvar o **print de uma execução verde** em `docs/img/n8n_execucao_ok.png`.
 - **Hospedagem, decidida em 13/12:** a partir do D5, **n8n Cloud (trial)**, porque o agendamento de segunda, 06:30, não pode depender de um computador ligado. Até lá, o teste da T11 roda no **Docker local** (`n8n/docker-compose.yml`), gravando só no dev.
 - **Plano B: o mesmo Docker**, se o Cloud ficar indisponível ou o trial acabar. O JSON do workflow é o mesmo; muda só onde ele roda, e a credencial é criada de novo. Nesse caso, o agendamento só roda com o computador e o Docker ligados. A imagem oficial do n8n não traz Python, então o workflow não chama o `src.pipeline`.
@@ -777,3 +777,4 @@ streamlit run src/app/app.py
 | D-20 | **Top 5 recomendado = no máximo 1 cidade por região imediata do IBGE**, em `posicao_recomendada`; nota e posição não mudam | Desconto na nota da vizinha; limite por estado; distância em km; tabela separada | Decisão do squad (13/12). Evita duas lojas disputando o mesmo cliente: Balneário Camboriú, Itajaí e Itapema são da mesma região. A nota mede a cidade, e vizinha melhor não a piora. Distância exigiria coordenadas, fora das duas APIs. Coluna no ranking em vez de tabela: uma fonte só |
 | D-21 | **Ritmo de abertura** em `momento_expansao.lojas_recomendadas_agora`: Favorável 5, Neutro 2, Cautela no máximo 1 | Só o texto da leitura; mudar a lista conforme o semáforo | Decisão do squad (13/12). O diretor precisa de um número, não só de "abrir as melhores". A lista não muda, porque macro não diferencia cidades (D-08) |
 | D-22 | **Favorável só libera as 5 lojas no 2º mês seguido**, comparando com `leitura_mes_anterior`, calculada na própria carga; Cautela vale na hora | Guardar o histórico das leituras numa tabela; exigir 2 meses também para Cautela | Decisão do squad (13/12, PRD §5.6). Loja aberta cedo custa caro para desfazer; esperar um mês custa pouco. Recalcular dispensa histórico e funciona desde a 1ª carga. Custo: se o IBGE revisar o mês passado, a leitura anterior muda junto |
+| D-23 | **O ritmo é o total do plano 2027**, contando as lojas já abertas, nas três leituras | Número de lojas a mais; guardar quantas já abriram | Decisão do squad (13/12, PRD §5.6). "Abrir 2" repetido a cada mês viraria 4. O banco não guarda as aberturas, que não vêm do IBGE nem do BCB: o texto avisa e o diretor desconta |

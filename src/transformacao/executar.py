@@ -126,7 +126,7 @@ def mostrar_resultado(engine: Engine) -> None:
             f"Juros {x['sinal_juros']}, inflação {x['sinal_inflacao']}, câmbio {x['sinal_cambio']}, "
             f"margem {x['sinal_margem']}. "
             f"Mês anterior: {x['leitura_mes_anterior'] or 'sem dado'}. "
-            f"Lojas para abrir agora: {x['lojas_recomendadas_agora']}."
+            f"Total de lojas do plano: {x['lojas_recomendadas_agora']}."
             f"\n  {x['texto_explicativo']}"
         )
 

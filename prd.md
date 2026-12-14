@@ -5,7 +5,7 @@
 | **Produto** | Radar de Expansão (Bússola Pública) |
 | **Cliente** | **Vitalis Farma** (cliente fictício) — rede de farmácias de proximidade |
 | **Vertical** | Varejo farmacêutico (medicamentos, genéricos, higiene e beleza) |
-| **Versão** | v1.6 — 13/12/2026 (v1.5 + quando o ritmo de abertura muda) |
+| **Versão** | v1.7 — 13/12/2026 (v1.6 + o ritmo conta o total do plano 2027) |
 | **Responsáveis** | Squad `<nome do squad>` — `<nomes>` |
 | **Status** | Critérios, pesos e diluição **decididos** (13/12). Itens ainda marcados com **[DECIDIR]** precisam de confirmação antes do código |
 
@@ -22,6 +22,7 @@
 | **v1.4** | **Top 5 recomendado** com no máximo 1 cidade por **região imediata** do IBGE (§5.7). Notas e posições do ranking não mudam. Na página "A história do Radar", o ranking ingênuo usa crescimento e PIB per capita (§5.8) |
 | **v1.5** | **Ritmo de abertura**: quantas lojas abrir agora em cada leitura do semáforo (§5.6): Favorável 5, Neutro 2, Cautela no máximo 1 |
 | **v1.6** | **Quando o ritmo muda** (§5.6): Cautela vale na hora; Favorável só libera as 5 lojas no 2º mês seguido |
+| **v1.7** | **O ritmo é o total do plano 2027**, contando as lojas já abertas, nas três leituras (§5.6) |
 
 ---
 
@@ -170,14 +171,15 @@ O PIB continua no projeto: no alerta de diluição (§5.3), no aviso de PIB atí
 
 **Leitura geral** = soma dos pontos: **≥ +2 → Favorável** ("acelerar") · **≤ −2 → Cautela** ("segurar o caixa — a recomendação pode ser não abrir agora") · **demais → Neutro** ("abrir as melhores e reavaliar").
 
-**Ritmo de abertura — ✅ decidido em 13/12:** a leitura diz **quantas** lojas abrir agora; o Top 5 recomendado (§5.7) diz **quais**, na ordem.
+**Ritmo de abertura — ✅ decidido em 13/12:** a leitura diz **quantas** lojas ter agora; o Top 5 recomendado (§5.7) diz **quais**, na ordem.
 
-| Leitura | Lojas para abrir agora | O que dizemos ao diretor |
+| Leitura | Total de lojas do plano 2027 | O que dizemos ao diretor |
 |---|---|---|
 | 🟢 Favorável | **5** | Abrir as 5 do plano, contando as já abertas, começando pelas primeiras da lista |
-| 🟡 Neutro | **2** | Abrir as 2 primeiras da lista e reavaliar o semáforo no 2º semestre de 2027 |
-| 🔴 Cautela | **no máximo 1** (ou nenhuma) | Segurar o caixa. Se abrir, só a 1ª da lista |
+| 🟡 Neutro | **2** | Ter 2 lojas no total, contando as já abertas: as 2 primeiras da lista. Reavaliar o semáforo no 2º semestre de 2027 |
+| 🔴 Cautela | **no máximo 1** (ou nenhuma) | Segurar o caixa. Se já abriu alguma, não abrir outra agora; se não, só a 1ª da lista |
 
+- **O número é o total do plano 2027 — ✅ decidido em 13/12:** conta as lojas já abertas, nas três leituras. Com 2 abertas e leitura Neutro, não se abre a 3ª. Com 1 ou mais abertas e leitura Cautela, não se abre outra. O Radar não sabe quantas já abriram: quem desconta é o diretor, e o texto diz isso.
 - **Quando o ritmo muda — ✅ decidido em 13/12:** se a leitura mudar antes do 2º semestre, não é preciso esperar a reavaliação.
   - **Cautela vale na hora:** já no primeiro mês, segurar o caixa.
   - **Favorável só vale após 2 meses seguidos:** no primeiro mês, o ritmo continua o do Neutro (2 lojas). Se o mês seguinte confirmar, passa a 5. Se faltar dado do mês anterior, conta como não confirmado.

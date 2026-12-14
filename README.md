@@ -42,16 +42,16 @@ O raciocínio de negócio (a partir do Datacast do desafio) está em [`docs/nego
 > Números da camada gold no banco de testes (`dev`), em 13/12/2026. População: estimativa de 2026. PIB: 2023. Idade e renda: Censo 2022. Semáforo: novembro de 2026. Serão conferidos de novo no banco oficial (T12).
 
 ### O que recomendamos
-**Momento: Neutro. Abrir agora 2 lojas, Balneário Camboriú-SC e Volta Redonda-RJ, e reavaliar no 2º semestre de 2027.** Os juros caíram, mas a inflação passou do teto da meta, e os preços em geral (nosso sinal de custo) sobem mais que o preço do remédio.
+**Momento: Neutro. Abrir 2 lojas do plano de 2027, Balneário Camboriú-SC e Volta Redonda-RJ, e reavaliar no 2º semestre de 2027.** Os juros caíram, mas a inflação passou do teto da meta, e os preços em geral (nosso sinal de custo) sobem mais que o preço do remédio.
 
-O semáforo diz **quantas** lojas abrir agora, e a lista diz **quais**:
+O semáforo diz **quantas** lojas ter, e a lista diz **quais**. O número é o total do plano de 2027 e conta as lojas já abertas:
 
-| Leitura | Lojas para abrir agora |
+| Leitura | Total de lojas do plano 2027 |
 |---|---|
-| 🟢 Favorável por 2 meses seguidos | As 5 do plano, contando as já abertas |
+| 🟢 Favorável por 2 meses seguidos | 5 |
 | 🟢 Favorável no 1º mês | 2, até a próxima leitura confirmar |
 | 🟡 **Neutro (hoje)** | **2, e reavaliar no 2º semestre de 2027** |
-| 🔴 Cautela | No máximo 1 (a 1ª da lista), ou nenhuma: segurar o caixa |
+| 🔴 Cautela | No máximo 1 (a 1ª da lista), ou nenhuma: segurar o caixa. Se já abriu alguma, não abrir outra agora |
 
 **Top 5 recomendado para 2027**, com no máximo 1 cidade por região imediata do IBGE, para reduzir o risco de duas lojas disputarem o mesmo cliente:
 
@@ -97,7 +97,7 @@ Itajaí-SC (4º) e Itapema-SC (6º) foram puladas porque são da mesma região i
 | **P10** | A Selic subiu ou caiu em 12 meses? | Caiu de 15,00% para 13,75% ao ano (−1,25 p.p.). Financiar ficou um pouco mais barato, mas o juro ainda é alto | ✅ |
 | **P11** | A inflação acelera? O custo sobe mais que o preço do remédio? | A geral acelera: de 4,22% em agosto para 4,82% em novembro, em 12 meses, acima do teto da meta (4,5%). A dos remédios desacelera: de 4,26% para 3,34%. Sim, pelo nosso sinal de custo (a inflação geral), o custo sobe 1,48 p.p. a mais que o preço do remédio | ✅ |
 | **P12** | O dólar subiu em 12 meses? | Sim, 6,1%: média de R$ 5,66 em novembro de 2026, contra R$ 5,34 um ano antes. A alta veio em um mês: em outubro, o dólar ainda estava 4,8% abaixo do ano anterior | ✅ |
-| **P13** | Expandir agora ou segurar o caixa? | **Neutro** (soma 0): juros 🟢, inflação 🔴, câmbio 🟡, margem 🟡. Abrir agora as 2 primeiras da lista e reavaliar no 2º semestre de 2027. Se a inflação voltar a 4,5% ou menos e os outros sinais não mudarem, a leitura passa a Favorável. Se ela se repetir no mês seguinte, o ritmo sobe para as 5 lojas do plano, contando as já abertas. Cautela vale na hora | ✅ |
+| **P13** | Expandir agora ou segurar o caixa? | **Neutro** (soma 0): juros 🟢, inflação 🔴, câmbio 🟡, margem 🟡. Ter 2 lojas no total, contando as já abertas: as 2 primeiras da lista. Reavaliar no 2º semestre de 2027. Se a inflação voltar a 4,5% ou menos e os outros sinais não mudarem, a leitura passa a Favorável. Se ela se repetir no mês seguinte, o ritmo sobe para as 5 lojas do plano, contando as já abertas. Cautela vale na hora | ✅ |
 
 ## 5. Arquitetura
 ```

@@ -27,7 +27,7 @@ declare
   v_pib_atipico numeric;    -- quantas vezes a mediana do estado
   v_lojas       int;        -- cidades na recomendação
   v_por_regiao  int;        -- máximo delas na mesma região imediata
-  v_neutro      int;        -- lojas para abrir agora em cada leitura; em Favorável confirmado, v_lojas
+  v_neutro      int;        -- total de lojas do plano em cada leitura, com as já abertas; em Favorável confirmado, v_lojas
   v_cautela     int;
 begin
   perform pg_advisory_xact_lock(hashtext('gold.fn_carregar_gold'));
@@ -448,15 +448,17 @@ begin
       || '. Leitura: ' || l.leitura || ' — '
       || case
            when l.leitura = 'Favorável' and l.lojas < v_lojas then
-             'o cenário é bom, mas só vale acelerar após 2 meses seguidos. Por enquanto, abrir '
-             || l.t_lojas || ', as primeiras da lista recomendada. Se a próxima leitura mensal também for '
-             || 'Favorável, sobe para as ' || v_lojas || ' do plano, contando as já abertas.'
+             'o cenário é bom, mas só vale acelerar após 2 meses seguidos. Por enquanto, ter '
+             || l.t_lojas || ' no total do plano, contando as já abertas: as primeiras da lista recomendada. '
+             || 'Se a próxima leitura mensal também for Favorável, o total sobe para ' || v_lojas || '.'
            when l.leitura = 'Favorável' then
              'acelerar: abrir as ' || l.t_lojas || ' do plano, contando as já abertas, na ordem da lista recomendada.'
            when l.leitura = 'Cautela' then
-             'segurar o caixa: abrir no máximo ' || l.t_lojas || ', ou nenhuma. Se abrir, começar pela 1ª da lista '
-             || 'recomendada. A lista fica como prioridade para quando o cenário melhorar.'
-           else 'abrir agora ' || l.t_lojas || ', na ordem da lista recomendada, e reavaliar no 2º semestre.'
+             'segurar o caixa: no máximo ' || l.t_lojas || ' no total do plano, contando as já abertas, ou nenhuma. '
+             || 'Se já abriu alguma, não abrir outra agora; se não, só a 1ª da lista recomendada. '
+             || 'A lista fica como prioridade para quando o cenário melhorar.'
+           else 'ter ' || l.t_lojas || ' no total do plano, contando as já abertas: as primeiras da lista '
+                || 'recomendada. Reavaliar no 2º semestre.'
          end
     from frases l
     returning 1
@@ -468,6 +470,9 @@ begin
   return next;
 end;
 $$;
+
+comment on column gold.momento_expansao.lojas_recomendadas_agora is
+  'Total de lojas do plano do cliente nesta leitura, incluindo as que já abriram (prd.md §5.6). Em Cautela é 1, e pode ser nenhuma. Quais: posicao_recomendada <= este número';
 
 -- O app_leitura usa o schema gold, mas só para ler: não pode disparar a carga.
 revoke execute on function gold.fn_carregar_gold() from public;

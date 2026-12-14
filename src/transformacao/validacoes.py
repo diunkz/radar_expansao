@@ -600,7 +600,7 @@ def checar_q17(engine: Engine) -> Resultado:
         problemas.append(f"{x['recomendadas']} cidades para {x['lojas'] or 0} lojas")
     detalhe = (
         "; ".join(problemas)
-        or f"{x['recomendadas']} cidades, no máximo {x['por_regiao']} por região, abrir {x['agora']} agora"
+        or f"{x['recomendadas']} cidades, no máximo {x['por_regiao']} por região, {x['agora']} lojas agora"
     )
     return Resultado("Q17", "Top 5 recomendado e ritmo", not problemas, detalhe)
 
