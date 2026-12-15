@@ -1,0 +1,87 @@
+# CONTEXTO.md · Memória viva do projeto
+
+> **Leia este arquivo antes de qualquer tarefa.** Ele vence o `spec.md` e o `prd.md` em caso de conflito. **Atualize ao final de cada etapa** (§1 e §5).
+
+## 1. Estado do projeto
+
+| etapa | status | observação |
+|---|---|---|
+| 0 · Ambiente e banco | ⬜ não iniciada | |
+| 1 · Ingestão → bronze | ⬜ não iniciada | |
+| 2 · Silver | ⬜ não iniciada | |
+| 3 · Gold | ⬜ não iniciada | |
+| 4 · Automação n8n | ⬜ não iniciada | |
+| 5 · Dashboard Streamlit | ⬜ não iniciada | |
+| 6 · GitHub, README e apresentação | ⬜ não iniciada | |
+
+Legenda: ⬜ não iniciada · 🟡 em andamento · ✅ concluída e validada · 🔴 bloqueada
+
+Já existe: repositório no GitHub com a estrutura de pastas e os documentos `prd.md`, `spec.md` e `agents.md`.
+
+**Próximo passo:** revisar os documentos e, com o "pode seguir", iniciar a Etapa 0.
+
+## 2. Projeto e fontes
+
+- **Consultoria:** Bússola Pública. **Produto:** Radar de Expansão. **Cliente:** rede de farmácias.
+- **Pergunta principal:** quais municípios médios em crescimento são os melhores candidatos a uma nova unidade?
+- **IBGE:** localidades; população (6579/9324, pessoas); PIB municipal (5938/37, mil reais); IPCA (7060/63 e 2265, %).
+- **Banco Central (SGS):** meta da Selic (432); dólar compra (10813).
+- Endpoints, parâmetros, períodos e limites: `spec.md`.
+
+**O que aprendemos testando as APIs (13/12/2026)**
+- População: não há 2022 nem 2023. Último ano: 2026.
+- PIB municipal: último ano 2023.
+- IPCA 7060: de 01/2020 a 11/2026.
+- IBGE devolve HTTP 500 quando o pedido é grande demais.
+- Há 5.571 municípios na lista; Boa Esperança do Norte (MT) não tem `microrregiao`, população 2024 nem PIB 2023.
+- A Selic (432) traz datas futuras.
+- O BCB às vezes responde HTML ou HTTP 503 no lugar de JSON.
+
+## 3. Regras de negócio
+
+- **R1** Entram no ranking municípios com 50.000 a 500.000 habitantes no último ano de população.
+- **R2** Pesos: crescimento 40%, PIB per capita 30%, população 30%.
+- **R3** Nota de cada critério: percentil de 0 a 100 entre os elegíveis.
+- **R4** Crescimento: 2024 → 2026.
+- **R5** PIB per capita: PIB 2023 × 1000 ÷ população 2024.
+- **R6** Ausente é nulo, nunca zero. Município sem os três critérios fica fora do ranking, com o motivo.
+- **R7** Selic, dólar e IPCA são contexto: não entram na nota.
+- **R8** Sinal de 12 meses: queda de Selic, IPCA 12m ou dólar é favorável; alta é desfavorável. 2 ou mais favoráveis: expandir agora; senão, esperar.
+- **R9** PIB per capita não é renda nem poder de compra.
+- **R10** O ranking é triagem de municípios, não escolha de endereço.
+
+Os anos de R4 e R5 avançam sozinhos quando o IBGE publica dados novos (regras G1 e G2 do `spec.md`).
+
+## 4. Dicionário de dados (resumo)
+
+| tabela | 1 linha = |
+|---|---|
+| `bronze.api_responses` | uma resposta de API |
+| `silver.dim_regiao` / `dim_estado` / `dim_municipio` | uma localidade |
+| `silver.dim_calendario` | uma data |
+| `silver.fato_indicador_municipal` | município + indicador + data |
+| `silver.fato_indicador_macro` | indicador + data |
+| `gold.indicadores_municipio` | um município |
+| `gold.ranking_expansao` | um município elegível |
+| `gold.contexto_macro` | indicador + mês |
+
+Colunas e tipos: `spec.md`.
+
+## 5. Decisões
+
+| data | decisão | motivo | quem |
+|---|---|---|---|
+| 13/12 | Cliente: rede de farmácias | escolha do time | Time |
+| 13/12 | Ranking só com 50–500 mil habitantes; pesos 40/30/30 (R1, R2) | foco em cidades médias em crescimento | Time |
+| 13/12 | Crescimento 2024→2026 e PIB 2023 ÷ população 2024 (R4, R5) | evita misturar estimativas de antes e depois do Censo 2022 | Time |
+| 13/12 | Normalização por percentil (R3) | simples de explicar e resistente a extremos | Time |
+| 13/12 | UV, com `requirements.txt` exportado | o desafio exige `requirements.txt` | Time |
+| 13/12 | Banco no Supabase | recomendado no desafio | Time |
+| 13/12 | n8n local, instalado com Node, executando os scripts Python (substitui o n8n Cloud) | sem assinatura e sem repetir a ingestão no workflow | Time |
+| 13/12 | Transformações em SQL puro, em funções do banco | a regra fica em um só lugar | Time |
+| 13/12 | Histórico macro desde 01/2020 | início do IPCA 7060 | Time |
+| 14/12 | MCP do Supabase só no desenvolvimento; scripts, n8n e Streamlit conectam por `DATABASE_URL` (Session pooler) | o projeto precisa rodar sem a IA e ser reproduzível a partir do Git | Time |
+
+## 6. Pendências
+
+Nenhuma.
