@@ -6,7 +6,7 @@
 
 | etapa | status | observação |
 |---|---|---|
-| 0 · Ambiente e banco | ⬜ não iniciada | |
+| 0 · Ambiente e banco | ✅ concluída e validada | critérios de aceite em 15/12; aguarda aprovação |
 | 1 · Ingestão → bronze | ⬜ não iniciada | |
 | 2 · Silver | ⬜ não iniciada | |
 | 3 · Gold | ⬜ não iniciada | |
@@ -18,7 +18,9 @@ Legenda: ⬜ não iniciada · 🟡 em andamento · ✅ concluída e validada · 
 
 Já existe: repositório no GitHub com a estrutura de pastas e os documentos `prd.md`, `spec.md` e `agents.md`.
 
-**Próximo passo:** revisar os documentos e, com o "pode seguir", iniciar a Etapa 0.
+Etapa 0: ambiente UV (Python 3.12), `requirements.txt` e `src/transformacao/aplicar_sql.py`. Supabase com PostgreSQL 17.12, ainda sem os schemas `bronze`, `silver` e `gold`. O MCP do Supabase está configurado em `.mcp.json`, mas ainda não foi validado.
+
+**Próximo passo:** aprovar a Etapa 0 e, com o "pode seguir", iniciar a Etapa 1.
 
 ## 2. Projeto e fontes
 
@@ -81,6 +83,7 @@ Colunas e tipos: `spec.md`.
 | 13/12 | Transformações em SQL puro, em funções do banco | a regra fica em um só lugar | Time |
 | 13/12 | Histórico macro desde 01/2020 | início do IPCA 7060 | Time |
 | 14/12 | MCP do Supabase só no desenvolvimento; scripts, n8n e Streamlit conectam por `DATABASE_URL` (Session pooler) | o projeto precisa rodar sem a IA e ser reproduzível a partir do Git | Time |
+| 15/12 | Ambiente UV próprio do projeto (`--no-workspace`), separado do `pyproject.toml` da pasta acima | o projeto precisa rodar em um clone limpo | IA, a revisar pelo time |
 
 ## 6. Pendências
 

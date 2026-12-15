@@ -2,7 +2,7 @@
 
 Uma etapa por vez. Ao terminar, marque [x] e espere o "pode seguir". Detalhes e critérios completos no `spec.md`.
 
-- [ ] **Etapa 0 — Ambiente e banco**
+- [x] **Etapa 0 — Ambiente e banco**
   Criar o ambiente UV, `requirements.txt`, `.gitignore`, `.env.example`, `aplicar_sql.py` e o projeto no Supabase.
   Pronto quando: `uv sync` roda e uma consulta ao Supabase responde.
 
