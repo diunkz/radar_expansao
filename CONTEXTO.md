@@ -6,8 +6,8 @@
 
 | etapa | status | observação |
 |---|---|---|
-| 0 · Ambiente e banco | ✅ concluída e validada | critérios de aceite em 15/12; aguarda aprovação |
-| 1 · Ingestão → bronze | ⬜ não iniciada | |
+| 0 · Ambiente e banco | ✅ concluída e validada | critérios de aceite em 15/12 |
+| 1 · Ingestão → bronze | ✅ concluída e validada | critérios de aceite em 15/12; aguarda aprovação |
 | 2 · Silver | ⬜ não iniciada | |
 | 3 · Gold | ⬜ não iniciada | |
 | 4 · Automação n8n | ⬜ não iniciada | |
@@ -18,9 +18,11 @@ Legenda: ⬜ não iniciada · 🟡 em andamento · ✅ concluída e validada · 
 
 Já existe: repositório no GitHub com a estrutura de pastas e os documentos `prd.md`, `spec.md` e `agents.md`.
 
-Etapa 0: ambiente UV (Python 3.12), `requirements.txt` e `src/transformacao/aplicar_sql.py`. Supabase com PostgreSQL 17.12, ainda sem os schemas `bronze`, `silver` e `gold`. O MCP do Supabase está configurado em `.mcp.json`, mas ainda não foi validado.
+Etapa 0: ambiente UV (Python 3.12), `requirements.txt` e `src/transformacao/aplicar_sql.py`. Supabase com PostgreSQL 17.12. O MCP do Supabase está configurado em `.mcp.json`, mas ainda não foi validado.
 
-**Próximo passo:** aprovar a Etapa 0 e, com o "pode seguir", iniciar a Etapa 1.
+Etapa 1: `sql/00_bronze.sql` aplicado e `src/ingestao/ingerir.py`. A bronze tem 19 linhas, com população (2021, 2024–2026), PIB (2021–2023), IPCA (01/2020–11/2026), Selic e dólar (01/01/2020–15/12/2026) e localidades. A linha `id = 1` é a falha forçada no teste de aceite (`execution_id = 'teste-falha-forcada'`), já resolvida pela carga seguinte.
+
+**Próximo passo:** aprovar a Etapa 1 e, com o "pode seguir", iniciar a Etapa 2.
 
 ## 2. Projeto e fontes
 
@@ -84,6 +86,8 @@ Colunas e tipos: `spec.md`.
 | 13/12 | Histórico macro desde 01/2020 | início do IPCA 7060 | Time |
 | 14/12 | MCP do Supabase só no desenvolvimento; scripts, n8n e Streamlit conectam por `DATABASE_URL` (Session pooler) | o projeto precisa rodar sem a IA e ser reproduzível a partir do Git | Time |
 | 15/12 | Ambiente UV próprio do projeto (`--no-workspace`), separado do `pyproject.toml` da pasta acima | o projeto precisa rodar em um clone limpo | IA, a revisar pelo time |
+| 15/12 | As consultas a `/periodos` também são gravadas na bronze; a silver deve ignorá-las | manter rastreável toda resposta usada | IA, a revisar pelo time |
+| 15/12 | `ingerir.py` sem parâmetros usa `--fonte todas --modo inicial` | é o comando do "Como rodar" do `spec.md` | IA, a revisar pelo time |
 
 ## 6. Pendências
 

@@ -6,7 +6,7 @@ Uma etapa por vez. Ao terminar, marque [x] e espere o "pode seguir". Detalhes e 
   Criar o ambiente UV, `requirements.txt`, `.gitignore`, `.env.example`, `aplicar_sql.py` e o projeto no Supabase.
   Pronto quando: `uv sync` roda e uma consulta ao Supabase responde.
 
-- [ ] **Etapa 1 — Camada Bronze** (desafio: etapa 3)
+- [x] **Etapa 1 — Camada Bronze** (desafio: etapa 3)
   Ingerir IBGE e BCB em lotes e salvar as respostas como vieram.
   Pronto quando: todas as fontes estão na bronze e rodar de novo não duplica.
 
