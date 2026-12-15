@@ -8,8 +8,8 @@
 |---|---|---|
 | 0 · Ambiente e banco | ✅ concluída e validada | critérios de aceite em 15/12 |
 | 1 · Ingestão → bronze | ✅ concluída e validada | critérios de aceite em 15/12 |
-| 2 · Silver | ✅ concluída e validada | critérios de aceite em 15/12; aguarda aprovação |
-| 3 · Gold | ⬜ não iniciada | |
+| 2 · Silver | ✅ concluída e validada | critérios de aceite em 15/12 |
+| 3 · Gold | ✅ concluída e validada | critérios de aceite em 15/12; aguarda aprovação |
 | 4 · Automação n8n | ⬜ não iniciada | |
 | 5 · Dashboard Streamlit | ⬜ não iniciada | |
 | 6 · GitHub, README e apresentação | ⬜ não iniciada | |
@@ -24,7 +24,9 @@ Etapa 1: `sql/00_bronze.sql` aplicado e `src/ingestao/ingerir.py`. A bronze tem 
 
 Etapa 2: `sql/01_silver.sql` aplicado e `silver.atualizar()` executada: 5 regiões, 27 estados, 5.571 municípios, 38.994 linhas municipais e 4.452 macro. Nulos: população de Boa Esperança do Norte em 2021 e 2024, e os 11 primeiros meses do IPCA 12m. Boa Esperança do Norte não tem linha de PIB.
 
-**Próximo passo:** aprovar a Etapa 2 e, com o "pode seguir", iniciar a Etapa 3.
+Etapa 3: `sql/02_gold.sql` aplicado; `gold.atualizar()` e `gold.validar()` passam. 5.571 municípios em `indicadores_municipio` e 638 no ranking. Cinco primeiros: Itajaí (SC), Parauapebas (PA), São José dos Pinhais (PR), Rio Verde (GO) e Chapecó (SC). Último mês completo (11/2026): **esperar** (só a Selic está favorável).
+
+**Próximo passo:** aprovar a Etapa 3 e, com o "pode seguir", iniciar a Etapa 4.
 
 ## 2. Projeto e fontes
 
@@ -92,6 +94,9 @@ Colunas e tipos: `spec.md`.
 | 15/12 | `ingerir.py` sem parâmetros usa `--fonte todas --modo inicial` | é o comando do "Como rodar" do `spec.md` | IA, a revisar pelo time |
 | 15/12 | `dim_calendario` é contínua, da primeira data dos fatos até hoje | evita buracos e datas futuras | IA, a revisar pelo time |
 | 15/12 | Os testes da silver rodam no banco do `.env` e desfazem tudo (rollback), inclusive as respostas fictícias na bronze | testar o SQL real sem gravar nada | IA, a revisar pelo time |
+| 15/12 | `recomendacao` é gravada em todas as linhas do mês completo; mês parcial ou sem um dos três sinais fica nulo | cumprir G12 sem recomendar com dado incompleto | IA, a revisar pelo time |
+| 15/12 | Notas arredondadas em 6 casas; `motivo_exclusao` mostra só o primeiro motivo (população, faixa, crescimento, PIB per capita) | `nota_final` recalculável exatamente e motivo simples de exibir | IA, a revisar pelo time |
+| 15/12 | A gold não tem chave estrangeira para a silver | `silver.atualizar()` precisa poder reconstruir a silver | IA, a revisar pelo time |
 
 ## 6. Pendências
 

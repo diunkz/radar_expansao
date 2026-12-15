@@ -14,7 +14,7 @@ Uma etapa por vez. Ao terminar, marque [x] e espere o "pode seguir". Detalhes e 
   Achatar, tipar, tratar ausentes, deduplicar e montar o modelo estrela.
   Pronto quando: 5 regiões, 27 estados, 5.571 municípios e amostras batem com a bronze.
 
-- [ ] **Etapa 3 — Camada Gold** (desafio: etapa 5)
+- [x] **Etapa 3 — Camada Gold** (desafio: etapa 5)
   Criar indicadores, ranking e contexto macro.
   Pronto quando: a nota final é recalculável e `gold.validar()` passa.
 
