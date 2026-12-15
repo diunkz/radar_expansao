@@ -7,8 +7,8 @@
 | etapa | status | observação |
 |---|---|---|
 | 0 · Ambiente e banco | ✅ concluída e validada | critérios de aceite em 15/12 |
-| 1 · Ingestão → bronze | ✅ concluída e validada | critérios de aceite em 15/12; aguarda aprovação |
-| 2 · Silver | ⬜ não iniciada | |
+| 1 · Ingestão → bronze | ✅ concluída e validada | critérios de aceite em 15/12 |
+| 2 · Silver | ✅ concluída e validada | critérios de aceite em 15/12; aguarda aprovação |
 | 3 · Gold | ⬜ não iniciada | |
 | 4 · Automação n8n | ⬜ não iniciada | |
 | 5 · Dashboard Streamlit | ⬜ não iniciada | |
@@ -22,7 +22,9 @@ Etapa 0: ambiente UV (Python 3.12), `requirements.txt` e `src/transformacao/apli
 
 Etapa 1: `sql/00_bronze.sql` aplicado e `src/ingestao/ingerir.py`. A bronze tem 19 linhas, com população (2021, 2024–2026), PIB (2021–2023), IPCA (01/2020–11/2026), Selic e dólar (01/01/2020–15/12/2026) e localidades. A linha `id = 1` é a falha forçada no teste de aceite (`execution_id = 'teste-falha-forcada'`), já resolvida pela carga seguinte.
 
-**Próximo passo:** aprovar a Etapa 1 e, com o "pode seguir", iniciar a Etapa 2.
+Etapa 2: `sql/01_silver.sql` aplicado e `silver.atualizar()` executada: 5 regiões, 27 estados, 5.571 municípios, 38.994 linhas municipais e 4.452 macro. Nulos: população de Boa Esperança do Norte em 2021 e 2024, e os 11 primeiros meses do IPCA 12m. Boa Esperança do Norte não tem linha de PIB.
+
+**Próximo passo:** aprovar a Etapa 2 e, com o "pode seguir", iniciar a Etapa 3.
 
 ## 2. Projeto e fontes
 
@@ -88,6 +90,8 @@ Colunas e tipos: `spec.md`.
 | 15/12 | Ambiente UV próprio do projeto (`--no-workspace`), separado do `pyproject.toml` da pasta acima | o projeto precisa rodar em um clone limpo | IA, a revisar pelo time |
 | 15/12 | As consultas a `/periodos` também são gravadas na bronze; a silver deve ignorá-las | manter rastreável toda resposta usada | IA, a revisar pelo time |
 | 15/12 | `ingerir.py` sem parâmetros usa `--fonte todas --modo inicial` | é o comando do "Como rodar" do `spec.md` | IA, a revisar pelo time |
+| 15/12 | `dim_calendario` é contínua, da primeira data dos fatos até hoje | evita buracos e datas futuras | IA, a revisar pelo time |
+| 15/12 | Os testes da silver rodam no banco do `.env` e desfazem tudo (rollback), inclusive as respostas fictícias na bronze | testar o SQL real sem gravar nada | IA, a revisar pelo time |
 
 ## 6. Pendências
 

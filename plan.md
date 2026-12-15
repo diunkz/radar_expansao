@@ -10,7 +10,7 @@ Uma etapa por vez. Ao terminar, marque [x] e espere o "pode seguir". Detalhes e 
   Ingerir IBGE e BCB em lotes e salvar as respostas como vieram.
   Pronto quando: todas as fontes estão na bronze e rodar de novo não duplica.
 
-- [ ] **Etapa 2 — Camada Silver** (desafio: etapa 4)
+- [x] **Etapa 2 — Camada Silver** (desafio: etapa 4)
   Achatar, tipar, tratar ausentes, deduplicar e montar o modelo estrela.
   Pronto quando: 5 regiões, 27 estados, 5.571 municípios e amostras batem com a bronze.
 
