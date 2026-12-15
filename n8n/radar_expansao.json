@@ -1,0 +1,162 @@
+{
+  "name": "Radar de Expansão - carga semanal",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 6
+            }
+          ]
+        }
+      },
+      "id": "radar-no-1",
+      "name": "Toda segunda às 06:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "radar-no-2",
+      "name": "Execução manual",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "command": "=uv run python src/ingestao/ingerir.py --modo incremental --execucao-id {{ $execution.id }}"
+      },
+      "id": "radar-no-3",
+      "name": "Ingerir dados novos",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        256,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "command": "uv run python src/transformacao/aplicar_sql.py --query \"select silver.atualizar()\""
+      },
+      "id": "radar-no-4",
+      "name": "Atualizar silver",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        528,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "command": "uv run python src/transformacao/aplicar_sql.py --query \"select gold.atualizar()\""
+      },
+      "id": "radar-no-5",
+      "name": "Atualizar gold",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        784,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "command": "uv run python src/transformacao/aplicar_sql.py --query \"select gold.validar()\""
+      },
+      "id": "radar-no-6",
+      "name": "Validar gold",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        96
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Toda segunda às 06:00": {
+      "main": [
+        [
+          {
+            "node": "Ingerir dados novos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execução manual": {
+      "main": [
+        [
+          {
+            "node": "Ingerir dados novos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ingerir dados novos": {
+      "main": [
+        [
+          {
+            "node": "Atualizar silver",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Atualizar silver": {
+      "main": [
+        [
+          {
+            "node": "Atualizar gold",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Atualizar gold": {
+      "main": [
+        [
+          {
+            "node": "Validar gold",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "America/Sao_Paulo"
+  },
+  "versionId": "24772273-a489-4994-aeb3-12d824018fd0",
+  "meta": {
+    "instanceId": "695c739434a0d1266d22463f6cea53b7e3132fa57b5a5d012db99061540ef689"
+  },
+  "nodeGroups": [],
+  "id": "radarExpansao001",
+  "tags": []
+}

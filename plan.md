@@ -18,7 +18,7 @@ Uma etapa por vez. Ao terminar, marque [x] e espere o "pode seguir". Detalhes e 
   Criar indicadores, ranking e contexto macro.
   Pronto quando: a nota final é recalculável e `gold.validar()` passa.
 
-- [ ] **Etapa 4 — Automação n8n** (desafio: etapa 6)
+- [x] **Etapa 4 — Automação n8n** (desafio: etapa 6)
   Workflow semanal no n8n local que executa os scripts e busca só o que é novo.
   Pronto quando: há print de execução com sucesso, falha forçada termina em erro e o JSON está em `n8n/`.
 

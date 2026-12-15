@@ -9,8 +9,8 @@
 | 0 · Ambiente e banco | ✅ concluída e validada | critérios de aceite em 15/12 |
 | 1 · Ingestão → bronze | ✅ concluída e validada | critérios de aceite em 15/12 |
 | 2 · Silver | ✅ concluída e validada | critérios de aceite em 15/12 |
-| 3 · Gold | ✅ concluída e validada | critérios de aceite em 15/12; aguarda aprovação |
-| 4 · Automação n8n | ⬜ não iniciada | |
+| 3 · Gold | ✅ concluída e validada | critérios de aceite em 15/12 |
+| 4 · Automação n8n | ✅ concluída e validada | critérios de aceite em 15/12; aguarda aprovação |
 | 5 · Dashboard Streamlit | ⬜ não iniciada | |
 | 6 · GitHub, README e apresentação | ⬜ não iniciada | |
 
@@ -26,7 +26,11 @@ Etapa 2: `sql/01_silver.sql` aplicado e `silver.atualizar()` executada: 5 regiõ
 
 Etapa 3: `sql/02_gold.sql` aplicado; `gold.atualizar()` e `gold.validar()` passam. 5.571 municípios em `indicadores_municipio` e 638 no ranking. Cinco primeiros: Itajaí (SC), Parauapebas (PA), São José dos Pinhais (PR), Rio Verde (GO) e Chapecó (SC). Último mês completo (11/2026): **esperar** (só a Selic está favorável).
 
-**Próximo passo:** aprovar a Etapa 3 e, com o "pode seguir", iniciar a Etapa 4.
+Etapa 4: `n8n/radar_expansao.json` importado e publicado no n8n local (segunda às 06:00, America/Sao_Paulo). Em 15/12: duas execuções seguidas sem duplicar, falha forçada terminou como erro e uma execução disparada pelo agendamento (horário temporário, 20:14) terminou com sucesso. O agendamento só roda com o computador ligado e o n8n aberto.
+
+O JSON versionado é o baixado pelo menu Download; o print está em `n8n/execucao_sucesso.png`.
+
+**Próximo passo:** aprovar a Etapa 4 e, com o "pode seguir", iniciar a Etapa 5.
 
 ## 2. Projeto e fontes
 
@@ -97,6 +101,7 @@ Colunas e tipos: `spec.md`.
 | 15/12 | `recomendacao` é gravada em todas as linhas do mês completo; mês parcial ou sem um dos três sinais fica nulo | cumprir G12 sem recomendar com dado incompleto | IA, a revisar pelo time |
 | 15/12 | Notas arredondadas em 6 casas; `motivo_exclusao` mostra só o primeiro motivo (população, faixa, crescimento, PIB per capita) | `nota_final` recalculável exatamente e motivo simples de exibir | IA, a revisar pelo time |
 | 15/12 | A gold não tem chave estrangeira para a silver | `silver.atualizar()` precisa poder reconstruir a silver | IA, a revisar pelo time |
+| 15/12 | O workflow tem também um gatilho manual | testar e reprocessar sem esperar a segunda-feira | IA, a revisar pelo time |
 
 ## 6. Pendências
 
