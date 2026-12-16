@@ -47,6 +47,24 @@ Carga inicial: scripts Python · Carga semanal: n8n local executando os mesmos s
 | Automação | n8n local, toda segunda às 06:00 (America/Sao_Paulo) |
 | Dashboard | Streamlit Cloud, com usuário só de leitura da gold |
 
+## Rastrear um número da gold até a bronze
+
+Cada valor da silver guarda o `bronze_id`, a resposta original da API. Esta consulta, no **SQL Editor** do Supabase, mostra a origem dos dados do 1º colocado:
+
+```sql
+select r.municipio, f.indicador, extract(year from f.data) as ano, f.valor,
+       f.bronze_id, b.endpoint, b.ingested_at
+from gold.ranking_expansao r
+join silver.fato_indicador_municipal f
+  on f.municipio_id = r.municipio_id
+ and ((f.indicador = 'populacao'
+       and extract(year from f.data) in (r.ano_inicial, r.ano_populacao_pib, r.ano_populacao))
+   or (f.indicador = 'pib' and extract(year from f.data) = r.ano_pib))
+join bronze.api_responses b on b.id = f.bronze_id
+where r.posicao = 1
+order by f.indicador, ano;
+```
+
 ## O dashboard
 
 ![Visão geral](docs/imagens/visao_geral.png)
@@ -108,6 +126,8 @@ DATABASE_URL = "postgresql://radar_leitura.<projeto>:<senha>@<host do pooler>:54
 ```bash
 uv run streamlit run src/app/app.py
 ```
+
+Na primeira execução, o Streamlit pode pedir um e-mail no terminal. É opcional: aperte **Enter** para continuar.
 
 ### 4. Testes
 

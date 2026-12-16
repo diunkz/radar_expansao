@@ -37,11 +37,14 @@ cp .env.example .env    # preencher DATABASE_URL
 uv run python src/transformacao/aplicar_sql.py sql/00_bronze.sql
 uv run python src/transformacao/aplicar_sql.py sql/01_silver.sql
 uv run python src/transformacao/aplicar_sql.py sql/02_gold.sql
+uv run python src/transformacao/aplicar_sql.py sql/03_acesso.sql
 uv run python src/ingestao/ingerir.py
 uv run python src/transformacao/aplicar_sql.py --query "select silver.atualizar(); select gold.atualizar();"
 uv run pytest
 uv run streamlit run src/app/app.py
 ```
+
+Antes de abrir o dashboard, definir a senha do usuário `radar_leitura` no SQL Editor do Supabase e gravar a conexão desse usuário em `.streamlit/secrets.toml`, fora do Git (passo a passo no `README.md`).
 
 `requirements.txt` é gerado, nunca editado à mão:
 

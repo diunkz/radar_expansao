@@ -19,3 +19,4 @@
 **O que foi ajustado**
 - Nas capturas, o PIB per capita aparecia com três casas decimais; a exibição no app passou a usar reais inteiros.
 - Não testado: Windows, um projeto Supabase novo e a importação no Google Slides.
+- Na revisão pelos critérios de avaliação: o "Como rodar" do `spec.md` passou a citar o `03_acesso.sql`, e o README ganhou o aviso sobre o e-mail do Streamlit e a consulta de rastreio da gold até a bronze.
