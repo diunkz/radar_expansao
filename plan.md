@@ -26,7 +26,7 @@ Uma etapa por vez. Ao terminar, marque [x] e espere o "pode seguir". Detalhes e 
   Ler a gold e publicar no Streamlit Cloud.
   Pronto quando: o link público responde as 8 perguntas do `prd.md`.
 
-- [ ] **Etapa 6 — GitHub, README e apresentação** (desafio: etapa 8)
+- [x] **Etapa 6 — GitHub, README e apresentação** (desafio: etapa 8)
   Completar o README, revisar segredos, `prompts/` e criar até 6 slides.
   Pronto quando: um clone limpo roda pelo README e todos os entregáveis estão presentes.
 

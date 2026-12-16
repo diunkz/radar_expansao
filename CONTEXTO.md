@@ -11,8 +11,8 @@
 | 2 · Silver | ✅ concluída e validada | critérios de aceite em 15/12 |
 | 3 · Gold | ✅ concluída e validada | critérios de aceite em 15/12 |
 | 4 · Automação n8n | ✅ concluída e validada | critérios de aceite em 15/12 |
-| 5 · Dashboard Streamlit | ✅ concluída e validada | critérios de aceite em 15/12; aguarda aprovação |
-| 6 · GitHub, README e apresentação | ⬜ não iniciada | |
+| 5 · Dashboard Streamlit | ✅ concluída e validada | critérios de aceite em 15/12 |
+| 6 · GitHub, README e apresentação | ✅ concluída e validada | critérios de aceite em 15/12; aguarda aprovação |
 
 Legenda: ⬜ não iniciada · 🟡 em andamento · ✅ concluída e validada · 🔴 bloqueada
 
@@ -34,7 +34,9 @@ Etapa 5: `sql/03_acesso.sql` aplicado (usuário `radar_leitura`, só leitura da 
 
 App publicado pelo dono do repositório (o Streamlit exige admin), a partir da branch `feat/radar_expansao_paula`: https://diunkz-radar-expansao-srcappapp-featradar-expansao-paula-gd3mc7.streamlit.app/ . Aberto sem login em 15/12. Cada push nessa branch atualiza o app.
 
-**Próximo passo:** aprovar a Etapa 5 e, com o "pode seguir", iniciar a Etapa 6.
+Etapa 6: `README.md`, `docs/imagens/`, `apresentacao/radar_expansao.pptx` (6 slides) e `prompts/`. Clone limpo testado no macOS contra o banco atual (não em um Supabase novo nem em Windows). Sem credenciais nos arquivos nem no histórico.
+
+**Próximo passo:** análise do time e, depois, junção na `main` pelo próprio time.
 
 ## 2. Projeto e fontes
 
@@ -107,6 +109,9 @@ Colunas e tipos: `spec.md`.
 | 15/12 | A gold não tem chave estrangeira para a silver | `silver.atualizar()` precisa poder reconstruir a silver | IA, a revisar pelo time |
 | 15/12 | O workflow tem também um gatilho manual | testar e reprocessar sem esperar a segunda-feira | IA, a revisar pelo time |
 | 15/12 | O app lê `DATABASE_URL` de `st.secrets`, com o usuário `radar_leitura`, também na máquina local | o dashboard nunca usa o usuário administrador | IA, a revisar pelo time |
+| 15/12 | Slides em `.pptx` (Arial), para PowerPoint e Google Slides | pedido do time | Time |
+| 15/12 | A entrada na `main` é feita pelo time após a análise | o time revisa antes | Time |
+| 15/12 | Capturas do app em `docs/imagens/` e slides em `apresentacao/` | pastas fora da estrutura do `agents.md`, necessárias para o README e a entrega | IA, a revisar pelo time |
 
 ## 6. Pendências
 
