@@ -22,7 +22,7 @@ Uma etapa por vez. Ao terminar, marque [x] e espere o "pode seguir". Detalhes e 
   Workflow semanal no n8n local que executa os scripts e busca só o que é novo.
   Pronto quando: há print de execução com sucesso, falha forçada termina em erro e o JSON está em `n8n/`.
 
-- [ ] **Etapa 5 — Dashboard Streamlit** (desafio: etapa 7)
+- [x] **Etapa 5 — Dashboard Streamlit** (desafio: etapa 7)
   Ler a gold e publicar no Streamlit Cloud.
   Pronto quando: o link público responde as 8 perguntas do `prd.md`.
 

@@ -11,7 +11,7 @@
 | 2 · Silver | ✅ concluída e validada | critérios de aceite em 15/12 |
 | 3 · Gold | ✅ concluída e validada | critérios de aceite em 15/12 |
 | 4 · Automação n8n | ✅ concluída e validada | critérios de aceite em 15/12 |
-| 5 · Dashboard Streamlit | 🟡 em andamento | app validado localmente; falta publicar |
+| 5 · Dashboard Streamlit | ✅ concluída e validada | critérios de aceite em 15/12; aguarda aprovação |
 | 6 · GitHub, README e apresentação | ⬜ não iniciada | |
 
 Legenda: ⬜ não iniciada · 🟡 em andamento · ✅ concluída e validada · 🔴 bloqueada
@@ -32,7 +32,9 @@ O JSON versionado é o baixado pelo menu Download; o print está em `n8n/execuca
 
 Etapa 5: `sql/03_acesso.sql` aplicado (usuário `radar_leitura`, só leitura da gold) e `src/app/app.py` testado localmente. A conexão desse usuário está em `.streamlit/secrets.toml`, fora do Git.
 
-**Próximo passo:** publicar no Streamlit Cloud e conferir o link público sem login.
+App publicado pelo dono do repositório (o Streamlit exige admin), a partir da branch `feat/radar_expansao_paula`: https://diunkz-radar-expansao-srcappapp-featradar-expansao-paula-gd3mc7.streamlit.app/ . Aberto sem login em 15/12. Cada push nessa branch atualiza o app.
+
+**Próximo passo:** aprovar a Etapa 5 e, com o "pode seguir", iniciar a Etapa 6.
 
 ## 2. Projeto e fontes
 
@@ -108,4 +110,4 @@ Colunas e tipos: `spec.md`.
 
 ## 6. Pendências
 
-- Publicar o app no Streamlit Cloud (Etapa 5).
+Nenhuma.

@@ -15,4 +15,6 @@
 
 **O que foi ajustado**
 - O teste do app vazava o usuário só de leitura para os outros testes (o Streamlit copia os segredos para o ambiente). A permissão bloqueou as gravações; o teste foi isolado.
-- Falta publicar e conferir o link. Não testado em Windows.
+- O Streamlit Cloud exige admin no repositório, que é de conta pessoal: o dono publicou o app.
+- Link: https://diunkz-radar-expansao-srcappapp-featradar-expansao-paula-gd3mc7.streamlit.app/ (aberto sem login em 15/12; a IA conferiu a primeira tela. Filtros e demais abas foram testados localmente).
+- Não testado em Windows.
