@@ -32,7 +32,7 @@ O JSON versionado é o baixado pelo menu Download; o print está em `n8n/execuca
 
 Etapa 5: `sql/03_acesso.sql` aplicado (usuário `radar_leitura`, só leitura da gold) e `src/app/app.py` testado localmente. A conexão desse usuário está em `.streamlit/secrets.toml`, fora do Git.
 
-App publicado pelo dono do repositório (o Streamlit exige admin), a partir da branch `feat/radar_expansao_paula`: https://diunkz-radar-expansao-srcappapp-featradar-expansao-paula-gd3mc7.streamlit.app/ . Aberto sem login em 15/12. Cada push nessa branch atualiza o app.
+App publicado pelo dono do repositório (o Streamlit exige admin), a partir da branch `feat/radar_expansao_paula`: https://diunkz-radar-expansao-srcappapp-featradar-expansao-paula-gd3mc7.streamlit.app/ . Aberto sem login em 15/12. O app não atualizou sozinho com os pushes de 15/12: depois de mudar o app, o dono precisa fazer **Reboot** no Streamlit Cloud (feito e conferido em 16/12).
 
 Etapa 6: `README.md`, `docs/imagens/`, `apresentacao/radar_expansao.pptx` (6 slides) e `prompts/`. Clone limpo testado no macOS contra o banco atual (não em um Supabase novo nem em Windows). Sem credenciais nos arquivos nem no histórico.
 
