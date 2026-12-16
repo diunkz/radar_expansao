@@ -50,6 +50,16 @@ def formatar(valor, casas=0):
     return texto.replace(",", "_").replace(".", ",").replace("_", ".")
 
 
+def abreviar_pib(mil_reais):
+    """Só para exibição: a gold guarda o PIB em milhares de reais."""
+    if mil_reais is None:
+        return "sem dado"
+    reais = mil_reais * 1000
+    if reais >= 1e9:
+        return f"{formatar(reais / 1e9, 1)} bi"
+    return f"{formatar(reais / 1e6, 1)} mi"
+
+
 def formatar_mes(mes):
     return mes.strftime("%m/%Y")
 
@@ -203,7 +213,7 @@ def mostrar_municipios(dados):
         f"População {linha['ano_populacao']}", formatar(linha["populacao"])
     )
     colunas[1].metric(
-        f"PIB {linha['ano_pib']} (R$ mil)", formatar(linha["pib_mil_reais"])
+        f"PIB {linha['ano_pib']} (R$)", abreviar_pib(linha["pib_mil_reais"])
     )
     colunas[2].metric("PIB per capita (R$)", formatar(linha["pib_per_capita"]))
     colunas[3].metric(

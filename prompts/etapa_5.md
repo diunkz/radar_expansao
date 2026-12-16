@@ -18,3 +18,4 @@
 - O Streamlit Cloud exige admin no repositório, que é de conta pessoal: o dono publicou o app.
 - Link: https://diunkz-radar-expansao-srcappapp-featradar-expansao-paula-gd3mc7.streamlit.app/ (aberto sem login em 15/12; a IA conferiu a primeira tela. Filtros e demais abas foram testados localmente).
 - Não testado em Windows.
+- Depois da entrega, a pedido: o PIB na aba Municípios passou de `(R$ mil)` para `(R$)` abreviado (`bi`/`mi`), só na exibição.
