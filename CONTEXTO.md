@@ -10,8 +10,8 @@
 | 1 · Ingestão → bronze | ✅ concluída e validada | critérios de aceite em 15/12 |
 | 2 · Silver | ✅ concluída e validada | critérios de aceite em 15/12 |
 | 3 · Gold | ✅ concluída e validada | critérios de aceite em 15/12 |
-| 4 · Automação n8n | ✅ concluída e validada | critérios de aceite em 15/12; aguarda aprovação |
-| 5 · Dashboard Streamlit | ⬜ não iniciada | |
+| 4 · Automação n8n | ✅ concluída e validada | critérios de aceite em 15/12 |
+| 5 · Dashboard Streamlit | 🟡 em andamento | app validado localmente; falta publicar |
 | 6 · GitHub, README e apresentação | ⬜ não iniciada | |
 
 Legenda: ⬜ não iniciada · 🟡 em andamento · ✅ concluída e validada · 🔴 bloqueada
@@ -30,7 +30,9 @@ Etapa 4: `n8n/radar_expansao.json` importado e publicado no n8n local (segunda �
 
 O JSON versionado é o baixado pelo menu Download; o print está em `n8n/execucao_sucesso.png`.
 
-**Próximo passo:** aprovar a Etapa 4 e, com o "pode seguir", iniciar a Etapa 5.
+Etapa 5: `sql/03_acesso.sql` aplicado (usuário `radar_leitura`, só leitura da gold) e `src/app/app.py` testado localmente. A conexão desse usuário está em `.streamlit/secrets.toml`, fora do Git.
+
+**Próximo passo:** publicar no Streamlit Cloud e conferir o link público sem login.
 
 ## 2. Projeto e fontes
 
@@ -102,7 +104,8 @@ Colunas e tipos: `spec.md`.
 | 15/12 | Notas arredondadas em 6 casas; `motivo_exclusao` mostra só o primeiro motivo (população, faixa, crescimento, PIB per capita) | `nota_final` recalculável exatamente e motivo simples de exibir | IA, a revisar pelo time |
 | 15/12 | A gold não tem chave estrangeira para a silver | `silver.atualizar()` precisa poder reconstruir a silver | IA, a revisar pelo time |
 | 15/12 | O workflow tem também um gatilho manual | testar e reprocessar sem esperar a segunda-feira | IA, a revisar pelo time |
+| 15/12 | O app lê `DATABASE_URL` de `st.secrets`, com o usuário `radar_leitura`, também na máquina local | o dashboard nunca usa o usuário administrador | IA, a revisar pelo time |
 
 ## 6. Pendências
 
-Nenhuma.
+- Publicar o app no Streamlit Cloud (Etapa 5).
