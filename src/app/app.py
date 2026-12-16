@@ -54,13 +54,22 @@ def formatar_mes(mes):
     return mes.strftime("%m/%Y")
 
 
+def exibir(campo, valor):
+    """Só para exibição: reais sem casas decimais."""
+    return (
+        round(valor)
+        if campo.startswith("pib_per_capita") and valor is not None
+        else valor
+    )
+
+
 def mostrar_tabela(linhas, colunas):
     """colunas: {campo: (título, formato do Streamlit ou None)}."""
     if not linhas:
         st.info("Nenhum município para este filtro.")
         return
     st.dataframe(
-        [{campo: linha[campo] for campo in colunas} for linha in linhas],
+        [{campo: exibir(campo, linha[campo]) for campo in colunas} for linha in linhas],
         hide_index=True,
         column_config={
             campo: titulo
