@@ -2,7 +2,7 @@
 
 Triagem de municípios para novas unidades de uma rede de farmácias, com dados públicos do IBGE e do Banco Central.
 
-**Dashboard publicado:** https://diunkz-radar-expansao-srcappapp-featradar-expansao-paula-gd3mc7.streamlit.app/
+**Dashboard publicado:** https://radar-expansao-21008.streamlit.app/
 
 ## O problema
 
